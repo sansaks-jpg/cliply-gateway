@@ -1,0 +1,27 @@
+name = "cliply-api-gateway"
+main = "src/index.ts"
+compatibility_date = "2024-09-23"
+compatibility_flags = ["nodejs_compat"]
+
+rules = [
+  { type = "Text", globs = ["**/*.html"], fallthrough = true }
+]
+
+# Production environment
+[vars]
+ENVIRONMENT = "production"
+
+# KV namespace for storing API keys and rate limits
+[[kv_namespaces]]
+binding = "API_KEYS"
+id = "a0b5666dac6046af8db0bf7fdd3c137d"
+
+[env.staging]
+vars = { ENVIRONMENT = "staging" }
+
+[env.production]
+vars = { ENVIRONMENT = "production" }
+
+[[env.production.kv_namespaces]]
+binding = "API_KEYS"
+id = "a0b5666dac6046af8db0bf7fdd3c137d"

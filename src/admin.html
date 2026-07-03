@@ -1,0 +1,967 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cliply API Gateway - Admin</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap');
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #000000;
+      color: #e5e1e4;
+      min-height: 100vh;
+    }
+    .container { max-width: 1000px; margin: 0 auto; padding: 24px; }
+
+    /* ── Header ── */
+    .header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 24px 0 20px; border-bottom: 1px solid #27272a; margin-bottom: 32px;
+      position: relative;
+    }
+    .header::after {
+      content: '';
+      position: absolute; bottom: -1px; left: 0; right: 0; height: 1px;
+      background: linear-gradient(90deg, transparent, #7c3aed60, #7c3aed20, transparent);
+    }
+    .header-left { display: flex; align-items: center; gap: 14px; }
+    .header-logo {
+      width: 36px; height: 36px; border-radius: 10px;
+      background: linear-gradient(135deg, #7c3aed, #a78bfa);
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 700; font-size: 16px; color: #fff;
+      box-shadow: 0 0 20px #7c3aed30;
+    }
+    .header h1 { font-size: 20px; font-weight: 700; color: #ffffff; letter-spacing: -0.02em; }
+    .header .badge {
+      background: #22c55e20; color: #22c55e;
+      padding: 5px 14px; border-radius: 20px; font-size: 11px; font-weight: 600;
+      letter-spacing: 0.03em;
+      transition: all 0.3s ease;
+    }
+    .header .badge.error { background: #dc262620; color: #ef4444; }
+
+    /* ── Auth ── */
+    .auth-section {
+      background: #09090b; border: 1px solid #27272a; border-radius: 14px;
+      padding: 24px; margin-bottom: 32px;
+      transition: border-color 0.3s ease;
+    }
+    .auth-section:focus-within { border-color: #7c3aed40; }
+    .auth-section label {
+      display: block; font-size: 12px; font-weight: 600; color: #a3a3a3; margin-bottom: 10px;
+      letter-spacing: 0.03em; text-transform: uppercase;
+    }
+    .auth-row { display: flex; gap: 12px; }
+    .auth-row input { flex: 1; }
+
+    /* ── Inputs ── */
+    input, select {
+      background: #000000; border: 1px solid #27272a; border-radius: 10px;
+      padding: 11px 14px; color: #ffffff; font-size: 13px; font-family: inherit;
+      outline: none; transition: all 0.2s ease;
+    }
+    input:focus, select:focus { border-color: #7c3aed; box-shadow: 0 0 0 3px #7c3aed15; }
+    input::placeholder { color: #525252; }
+
+    /* ── Buttons ── */
+    .btn {
+      padding: 10px 20px; border-radius: 10px; font-size: 13px; font-weight: 600;
+      font-family: inherit; border: none; cursor: pointer; transition: all 0.2s ease;
+      letter-spacing: 0.01em;
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, #7c3aed, #6d28d9); color: #fff;
+      box-shadow: 0 2px 8px #7c3aed30;
+    }
+    .btn-primary:hover { box-shadow: 0 4px 16px #7c3aed50; transform: translateY(-1px); }
+    .btn-danger { background: #dc262620; color: #ef4444; border: 1px solid #dc262640; }
+    .btn-danger:hover { background: #dc262640; border-color: #dc262660; }
+    .btn-ghost { background: transparent; color: #c6c6cf; border: 1px solid #27272a; }
+    .btn-ghost:hover { background: #18181b; color: #fff; border-color: #3f3f46; }
+    .btn-success { background: #22c55e20; color: #22c55e; border: 1px solid #22c55e40; }
+    .btn-success:hover { background: #22c55e30; border-color: #22c55e60; }
+    .btn-sm { padding: 6px 14px; font-size: 11px; border-radius: 8px; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none !important; box-shadow: none !important; }
+
+    /* ── Sections ── */
+    .section {
+      background: #09090b; border: 1px solid #27272a; border-radius: 14px;
+      padding: 24px; margin-bottom: 28px;
+      transition: border-color 0.3s ease;
+    }
+    .section:hover { border-color: #3f3f46; }
+    .section-header {
+      display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;
+    }
+    .section-header-left { display: flex; align-items: center; gap: 10px; }
+    .section-icon {
+      width: 32px; height: 32px; border-radius: 8px; display: flex;
+      align-items: center; justify-content: center; font-size: 15px;
+    }
+    .section h2 {
+      font-size: 16px; font-weight: 700; letter-spacing: -0.01em;
+    }
+    .section-desc { font-size: 12px; color: #737373; margin-bottom: 20px; line-height: 1.5; }
+
+    /* ── Form ── */
+    .form-grid {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: end;
+    }
+    .form-group label {
+      display: block; font-size: 11px; font-weight: 600; color: #a3a3a3; margin-bottom: 6px;
+      letter-spacing: 0.03em;
+    }
+    .form-group input, .form-group select { width: 100%; }
+
+    /* ── Tables ── */
+    .table-wrap {
+      background: #000000; border: 1px solid #27272a; border-radius: 12px; overflow: hidden;
+    }
+    table { width: 100%; border-collapse: collapse; }
+    th {
+      text-align: left; padding: 14px 20px; font-size: 10px; font-weight: 700;
+      color: #737373; text-transform: uppercase; letter-spacing: 0.08em;
+      border-bottom: 1px solid #27272a; background: #09090b;
+    }
+    td {
+      padding: 14px 20px; font-size: 13px; border-bottom: 1px solid #18181b;
+      transition: background 0.15s ease;
+    }
+    tr { transition: background 0.15s ease; }
+    tr:hover td { background: #18181b; }
+    tr:last-child td { border-bottom: none; }
+
+    .key-name { font-weight: 600; color: #fff; }
+    .key-id { font-family: 'SF Mono', 'Fira Code', monospace; font-size: 11px; color: #737373; margin-top: 2px; }
+    .key-status {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 3px 10px; border-radius: 20px;
+      font-size: 11px; font-weight: 600;
+      transition: all 0.2s ease;
+    }
+    .key-status::before {
+      content: ''; width: 6px; height: 6px; border-radius: 50%;
+    }
+    .status-active { background: #22c55e18; color: #22c55e; }
+    .status-active::before { background: #22c55e; box-shadow: 0 0 6px #22c55e60; }
+    .status-expired { background: #dc262618; color: #ef4444; }
+    .status-expired::before { background: #ef4444; }
+    .status-disabled { background: #eab30818; color: #eab308; }
+    .status-disabled::before { background: #eab308; }
+    .status-current { background: #7c3aed18; color: #a78bfa; }
+    .status-current::before { background: #a78bfa; }
+    .key-usage { font-family: 'SF Mono', 'Fira Code', monospace; color: #a3a3a3; font-size: 12px; }
+    .key-date { font-size: 12px; color: #737373; }
+    .actions { display: flex; gap: 6px; }
+
+    /* ── Provider Cards ── */
+    .provider-card {
+      background: #000000; border: 1px solid #27272a; border-radius: 12px;
+      padding: 20px; margin-bottom: 12px;
+      transition: all 0.25s ease;
+    }
+    .provider-card:hover {
+      border-color: #3f3f46; background: #09090b;
+      transform: translateY(-1px);
+      box-shadow: 0 4px 12px rgba(255,255,255,0.04);
+    }
+    .provider-card:last-child { margin-bottom: 0; }
+    .provider-card.active-provider {
+      border-color: #7c3aed30;
+      background: linear-gradient(135deg, #000000, #7c3aed08);
+    }
+    .provider-card.active-provider:hover { border-color: #7c3aed50; }
+    .provider-card .provider-header {
+      display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px;
+    }
+    .provider-card .provider-name {
+      font-size: 15px; font-weight: 700; color: #ffffff;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .provider-card .provider-meta {
+      font-size: 12px; color: #737373; line-height: 1.6;
+      display: flex; flex-wrap: wrap; gap: 4px 0;
+    }
+    .provider-card .provider-meta .meta-item {
+      display: inline-flex; align-items: center; gap: 4px;
+      background: #171717; border: 1px solid #262626; border-radius: 6px;
+      padding: 2px 8px; font-size: 11px; color: #a3a3a3;
+    }
+    .provider-card .provider-actions {
+      display: flex; gap: 8px; margin-top: 16px;
+      padding-top: 14px; border-top: 1px solid #1a1a1a;
+    }
+    .use-badge {
+      font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 4px;
+      letter-spacing: 0.05em; text-transform: uppercase;
+    }
+    .use-badge.both { background: #7c3aed20; color: #a78bfa; }
+    .use-badge.chat { background: #22c55e20; color: #22c55e; }
+    .use-badge.transcription { background: #3b82f620; color: #3b82f6; }
+
+    /* ── LIVE Indicator ── */
+    .live-dot {
+      display: inline-block; width: 8px; height: 8px; border-radius: 50%;
+      background: #22c55e; margin-right: 4px;
+      animation: pulse 2s ease-in-out infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; box-shadow: 0 0 0 0 #22c55e40; }
+      50% { opacity: 0.6; box-shadow: 0 0 0 6px #22c55e00; }
+    }
+
+    /* ── Modal ── */
+    .modal-overlay {
+      display: none; position: fixed; inset: 0;
+      background: rgba(0,0,0,0); backdrop-filter: blur(0px);
+      z-index: 100; align-items: center; justify-content: center;
+      transition: all 0.25s ease;
+    }
+    .modal-overlay.active {
+      display: flex;
+      background: rgba(0,0,0,0.7); backdrop-filter: blur(8px);
+    }
+    .modal {
+      background: #09090b; border: 1px solid #27272a; border-radius: 16px;
+      padding: 28px; width: 560px; max-width: 92vw; max-height: 90vh; overflow-y: auto;
+      box-shadow: 0 24px 64px rgba(0,0,0,0.5), 0 0 0 1px #ffffff05;
+      transform: scale(0.95) translateY(10px); opacity: 0;
+      transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .modal-overlay.active .modal {
+      transform: scale(1) translateY(0); opacity: 1;
+    }
+    .modal h3 {
+      font-size: 18px; font-weight: 700; margin-bottom: 24px;
+      letter-spacing: -0.02em;
+    }
+    .modal .form-group { margin-bottom: 16px; }
+    .modal input, .modal select { width: 100%; }
+    .modal-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 28px; padding-top: 20px; border-top: 1px solid #27272a; }
+
+    /* ── New Key Result ── */
+    .new-key-result {
+      background: #22c55e10; border: 1px solid #22c55e30; border-radius: 10px;
+      padding: 16px; margin-top: 16px; display: none;
+    }
+    .new-key-result.active { display: block; animation: slideIn 0.3s ease; }
+    .new-key-result .label { font-size: 11px; color: #22c55e; font-weight: 700; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.05em; }
+    .new-key-result .key-value {
+      font-family: 'SF Mono', 'Fira Code', monospace; font-size: 13px; background: #000000;
+      padding: 12px; border-radius: 8px; word-break: break-all; user-select: all;
+      border: 1px solid #27272a;
+    }
+    .new-key-result .warning { font-size: 11px; color: #eab308; margin-top: 10px; display: flex; align-items: center; gap: 6px; }
+
+    /* ── Test Result ── */
+    .test-result {
+      margin-top: 14px; padding: 14px; border-radius: 10px; font-size: 12px;
+      display: none; font-weight: 500;
+    }
+    .test-result.active { display: block; animation: slideIn 0.3s ease; }
+    .test-result.success { background: #22c55e10; border: 1px solid #22c55e30; color: #22c55e; }
+    .test-result.error { background: #dc262610; border: 1px solid #dc262630; color: #ef4444; }
+
+    /* ── Toast ── */
+    .toast {
+      position: fixed; bottom: 24px; right: 24px; background: #09090b;
+      border: 1px solid #27272a; border-radius: 12px; padding: 14px 22px;
+      font-size: 13px; font-weight: 500; z-index: 200;
+      transform: translateY(100px); opacity: 0;
+      transition: all 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+      box-shadow: 0 8px 32px rgba(255,255,255,0.04);
+    }
+    .toast.active { transform: translateY(0); opacity: 1; }
+    .toast.success { border-color: #22c55e40; color: #22c55e; }
+    .toast.error { border-color: #dc262640; color: #ef4444; }
+
+    /* ── Empty States ── */
+    .empty {
+      text-align: center; padding: 48px 20px; color: #525252;
+    }
+    .empty-icon { font-size: 32px; margin-bottom: 12px; opacity: 0.5; }
+    .empty p { font-size: 13px; line-height: 1.6; }
+    .empty .empty-hint { font-size: 11px; color: #3f3f46; margin-top: 6px; }
+
+    /* ── Method badges ── */
+    .method-badge {
+      font-size: 11px; font-weight: 700; font-family: 'SF Mono', 'Fira Code', monospace;
+      padding: 2px 8px; border-radius: 4px; letter-spacing: 0.03em;
+    }
+    .method-get { background: #22c55e15; color: #22c55e; }
+    .method-post { background: #3b82f615; color: #3b82f6; }
+    .method-put { background: #eab30815; color: #eab308; }
+    .method-delete { background: #ef444415; color: #ef4444; }
+
+    /* ── Status code colors ── */
+    .status-2xx { color: #22c55e; font-weight: 600; }
+    .status-4xx { color: #ef4444; font-weight: 600; }
+    .status-5xx { color: #ef4444; font-weight: 700; }
+    .status-other { color: #eab308; font-weight: 600; }
+
+    /* ── Animations ── */
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    #mainContent {
+      animation: fadeIn 0.4s ease;
+    }
+
+    /* ── Mobile ── */
+    @media (max-width: 640px) {
+      .container { padding: 16px; }
+      .header { padding: 16px 0; margin-bottom: 20px; }
+      .header h1 { font-size: 17px; }
+      .auth-row { flex-direction: column; }
+      .section { padding: 18px; margin-bottom: 20px; }
+      .section-header { flex-direction: column; gap: 12px; align-items: flex-start; }
+      .form-grid { grid-template-columns: 1fr; }
+      .modal { padding: 20px; }
+      .modal-actions { flex-direction: column-reverse; }
+      .modal-actions .btn { width: 100%; justify-content: center; }
+      table { font-size: 12px; }
+      th, td { padding: 10px 12px; }
+      .provider-card .provider-header { flex-direction: column; gap: 8px; align-items: flex-start; }
+      .provider-card .provider-actions { flex-wrap: wrap; }
+    }
+
+    /* ── Scrollbar ── */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: #0a0a0a; }
+    ::-webkit-scrollbar-thumb { background: #333; border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: #444; }
+
+    /* ── Checkbox ── */
+    input[type="checkbox"] {
+      accent-color: #7c3aed; width: 16px; height: 16px; cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div class="header-left">
+        <div class="header-logo">C</div>
+        <h1>Cliply API Gateway</h1>
+      </div>
+      <span class="badge" id="statusBadge">Checking...</span>
+    </div>
+
+    <div class="auth-section">
+      <label>Admin API Key</label>
+      <div class="auth-row">
+        <input type="password" id="adminKey" placeholder="Masukkan admin key..." />
+        <button class="btn btn-primary" onclick="authenticate()">Connect</button>
+      </div>
+    </div>
+
+    <div id="mainContent" style="display:none">
+      <!-- Providers Section -->
+      <div class="section">
+        <div class="section-header">
+          <div class="section-header-left">
+            <div class="section-icon" style="background:#7c3aed15;color:#a78bfa">&#9881;</div>
+            <div>
+              <h2>AI Providers</h2>
+            </div>
+          </div>
+          <button class="btn btn-primary" onclick="openProviderModal()">+ Tambah Provider</button>
+        </div>
+        <p class="section-desc">Konfigurasi AI provider yang digunakan gateway. Hanya satu provider aktif dalam satu waktu.</p>
+        <div id="providersList">
+          <div class="empty">
+            <div class="empty-icon">&#9881;</div>
+            <p>Memuat provider...</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- API Keys Section -->
+      <div class="section">
+        <div class="section-header">
+          <div class="section-header-left">
+            <div class="section-icon" style="background:#22c55e15;color:#22c55e">&#128273;</div>
+            <h2>API Keys</h2>
+          </div>
+          <button class="btn btn-primary" onclick="openCreateModal()">+ Buat Key Baru</button>
+        </div>
+        <p class="section-desc">Kelola API key untuk mengakses gateway. Setiap key memiliki rate limit dan masa berlaku.</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Nama</th>
+                <th>Status</th>
+                <th>Usage</th>
+                <th>Dibuat</th>
+                <th>Kadaluarsa</th>
+                <th>Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="keysTableBody">
+              <tr><td colspan="6" class="empty">
+                <div class="empty-icon">&#128273;</div>
+                <p>Memuat keys...</p>
+              </td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Request Logs Section -->
+      <div class="section">
+        <div class="section-header">
+          <div class="section-header-left">
+            <div class="section-icon" style="background:#3b82f615;color:#3b82f6">&#9889;</div>
+            <h2>Request Logs <span style="font-size:11px;color:#22c55e;font-weight:500;display:inline-flex;align-items:center;gap:4px;margin-left:8px"><span class="live-dot"></span>LIVE</span></h2>
+          </div>
+          <button class="btn btn-ghost btn-sm" onclick="loadLogs()">Refresh</button>
+        </div>
+        <p class="section-desc">Log request terakhir (TTL 1 jam). Auto-refresh setiap 3 detik.</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Waktu</th>
+                <th>Method</th>
+                <th>Endpoint</th>
+                <th>Status</th>
+                <th>Durasi</th>
+              </tr>
+            </thead>
+            <tbody id="logsTableBody">
+              <tr><td colspan="5" class="empty">
+                <div class="empty-icon">&#9889;</div>
+                <p>Memuat logs...</p>
+              </td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Provider Modal -->
+  <div class="modal-overlay" id="providerModal">
+    <div class="modal">
+      <h3 id="providerModalTitle">Tambah Provider</h3>
+      <input type="hidden" id="providerEditId" />
+      <div class="form-group">
+        <label>Nama</label>
+        <input type="text" id="providerName" placeholder="My OpenAI" />
+      </div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Provider Type</label>
+          <select id="providerType">
+            <option value="openai">OpenAI</option>
+            <option value="anthropic">Anthropic</option>
+            <option value="gemini">Google Gemini</option>
+            <option value="groq">Groq</option>
+            <option value="openrouter">OpenRouter</option>
+            <option value="custom">Custom (OpenAI-compatible)</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Use For</label>
+          <select id="providerUseFor">
+            <option value="both">Both (Chat & Transcription)</option>
+            <option value="chat">Chat Only (LLM)</option>
+            <option value="transcription">Transcription Only (Whisper)</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-group">
+        <label>API Key</label>
+        <input type="password" id="providerApiKey" placeholder="sk-..." />
+      </div>
+      <div class="form-group">
+        <label>Model Name</label>
+        <input type="text" id="providerModel" placeholder="gpt-4o-mini" />
+      </div>
+      <div class="form-group" id="baseUrlGroup">
+        <label>Base URL (opsional untuk OpenAI)</label>
+        <input type="text" id="providerBaseUrl" placeholder="https://api.openai.com" />
+      </div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Temperature</label>
+          <input type="number" id="providerTemp" value="0.7" min="0" max="2" step="0.1" />
+        </div>
+        <div class="form-group">
+          <label>Max Tokens</label>
+          <input type="number" id="providerMaxTokens" value="4096" min="1" max="128000" />
+        </div>
+      </div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Timeout (detik)</label>
+          <input type="number" id="providerTimeout" value="30" min="5" max="300" />
+        </div>
+        <div class="form-group">
+          <label>Retries</label>
+          <input type="number" id="providerRetries" value="2" min="0" max="10" />
+        </div>
+      </div>
+      <div class="form-group">
+        <label style="display:flex;align-items:center;gap:8px;cursor:pointer">
+          <input type="checkbox" id="providerStream" checked />
+          Enable Streaming
+        </label>
+      </div>
+
+      <div class="test-result" id="testResult"></div>
+
+      <div class="modal-actions">
+        <button class="btn btn-ghost" onclick="closeProviderModal()">Batal</button>
+        <button class="btn btn-success" id="testBtn" onclick="testProvider()">Test Connection</button>
+        <button class="btn btn-primary" id="saveProviderBtn" onclick="saveProvider()">Simpan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Create Key Modal -->
+  <div class="modal-overlay" id="createModal">
+    <div class="modal">
+      <h3>Buat API Key Baru</h3>
+      <div class="form-group">
+        <label>Nama Key</label>
+        <input type="text" id="newKeyName" placeholder="Contoh: Cliply Desktop" />
+      </div>
+      <div class="form-group">
+        <label>Masa Berlaku</label>
+        <select id="newKeyExpiry">
+          <option value="7d">7 Hari</option>
+          <option value="30d" selected>30 Hari</option>
+          <option value="90d">90 Hari</option>
+          <option value="1y">1 Tahun</option>
+          <option value="never">Selamanya</option>
+        </select>
+      </div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Rate Limit (req/menit)</label>
+          <input type="number" id="newKeyRateLimit" value="60" min="1" max="10000" />
+        </div>
+        <div class="form-group">
+          <label>Daily Limit (req/hari)</label>
+          <input type="number" id="newKeyDailyLimit" value="10000" min="1" max="1000000" />
+        </div>
+      </div>
+      <div class="new-key-result" id="newKeyResult">
+        <div class="label">API Key Baru (copy sekarang!)</div>
+        <div class="key-value" id="newKeyValue"></div>
+        <div class="warning">&#9888; Key ini hanya ditampilkan sekali. Simpan sekarang!</div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-ghost" onclick="closeCreateModal()">Tutup</button>
+        <button class="btn btn-primary" id="createBtn" onclick="createKey()">Buat Key</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const GATEWAY_URL = window.location.origin;
+    let adminKey = '';
+
+    function showToast(msg, type = 'success') {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.className = 'toast ' + type + ' active';
+      setTimeout(() => t.classList.remove('active'), 3000);
+    }
+
+    async function api(method, path, body) {
+      const opts = {
+        method,
+        headers: { 'X-Admin-Key': adminKey, 'Content-Type': 'application/json' },
+      };
+      if (body) opts.body = JSON.stringify(body);
+      const res = await fetch(GATEWAY_URL + path, opts);
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Request failed');
+      return data;
+    }
+
+    async function authenticate() {
+      adminKey = document.getElementById('adminKey').value.trim();
+      if (!adminKey) return showToast('Masukkan admin key', 'error');
+      try {
+        await api('GET', '/admin/health');
+        document.getElementById('mainContent').style.display = 'block';
+        document.getElementById('statusBadge').textContent = 'Connected';
+        document.getElementById('statusBadge').className = 'badge';
+        loadProviders();
+        loadKeys();
+        startLogsAutoRefresh();
+        showToast('Terhubung ke gateway');
+      } catch (e) {
+        showToast('Admin key salah', 'error');
+      }
+    }
+
+    // ── Providers ──
+
+    async function loadProviders() {
+      try {
+        const { providers, activeId } = await api('GET', '/admin/providers');
+        renderProviders(providers, activeId);
+      } catch (e) {
+        showToast('Gagal memuat providers: ' + e.message, 'error');
+      }
+    }
+
+    function renderProviders(providers, activeId) {
+      const el = document.getElementById('providersList');
+      if (!providers.length) {
+        el.innerHTML = '<div class="empty"><div class="empty-icon">&#9881;</div><p>Belum ada provider</p><p class="empty-hint">Tambahkan satu untuk mulai menggunakan gateway</p></div>';
+        return;
+      }
+      el.innerHTML = providers.map(function(p) {
+        var isActive = p.id === activeId || p.useFor === 'chat' || p.useFor === 'transcription' || p.useFor === 'both';
+        var useForLabel = p.useFor === 'chat' ? 'Chat Only' : p.useFor === 'transcription' ? 'Transcription Only' : 'Both';
+        var useBadgeClass = p.useFor === 'chat' ? 'chat' : p.useFor === 'transcription' ? 'transcription' : 'both';
+        return '<div class="provider-card ' + (isActive ? 'active-provider' : '') + '">' +
+          '<div class="provider-header">' +
+            '<span class="provider-name">' + escapeHtml(p.name) +
+              ' <span class="use-badge ' + useBadgeClass + '">' + useForLabel + '</span>' +
+            '</span>' +
+            '<span class="key-status ' + (p.isActive ? 'status-active' : 'status-disabled') + '">' + (p.isActive ? 'Enabled' : 'Disabled') + '</span>' +
+          '</div>' +
+          '<div class="provider-meta">' +
+            '<span class="meta-item">' + escapeHtml(p.provider) + '</span>' +
+            '<span class="meta-item">' + escapeHtml(p.model) + '</span>' +
+            '<span class="meta-item">temp: ' + p.temperature + '</span>' +
+            '<span class="meta-item">max: ' + p.maxTokens + '</span>' +
+            (p.baseUrl ? '<span class="meta-item">' + escapeHtml(p.baseUrl) + '</span>' : '') +
+          '</div>' +
+          '<div class="provider-actions">' +
+            '<button class="btn btn-ghost btn-sm" onclick="editProvider(\'' + p.id + '\')">&#9998; Edit</button>' +
+            '<button class="btn btn-success btn-sm" onclick="testProviderById(\'' + p.id + '\')">&#10003; Test</button>' +
+            '<button class="btn btn-danger btn-sm" onclick="deleteProvider(\'' + p.id + '\', \'' + escapeHtml(p.name) + '\')">&#10005; Hapus</button>' +
+          '</div>' +
+        '</div>';
+      }).join('');
+    }
+
+    function openProviderModal(editId) {
+      document.getElementById('providerEditId').value = editId || '';
+      document.getElementById('providerModalTitle').textContent = editId ? 'Edit Provider' : 'Tambah Provider';
+      document.getElementById('testResult').className = 'test-result';
+      if (!editId) {
+        document.getElementById('providerName').value = '';
+        document.getElementById('providerType').value = 'openai';
+        document.getElementById('providerApiKey').value = '';
+        document.getElementById('providerModel').value = '';
+        document.getElementById('providerBaseUrl').value = '';
+        document.getElementById('providerTemp').value = '0.7';
+        document.getElementById('providerMaxTokens').value = '4096';
+        document.getElementById('providerTimeout').value = '30';
+        document.getElementById('providerRetries').value = '2';
+        document.getElementById('providerStream').checked = true;
+        document.getElementById('providerUseFor').value = 'both';
+      }
+      document.getElementById('providerModal').classList.add('active');
+    }
+
+    function closeProviderModal() {
+      document.getElementById('providerModal').classList.remove('active');
+      loadProviders();
+    }
+
+    async function editProvider(id) {
+      try {
+        const p = await api('GET', '/admin/providers/' + id);
+        openProviderModal(id);
+        document.getElementById('providerName').value = p.name;
+        document.getElementById('providerType').value = p.provider;
+        document.getElementById('providerApiKey').value = '';
+        document.getElementById('providerApiKey').placeholder = 'Masukkan API key baru atau kosongkan untuk tidak mengubah';
+        document.getElementById('providerModel').value = p.model;
+        document.getElementById('providerBaseUrl').value = p.baseUrl || '';
+        document.getElementById('providerTemp').value = p.temperature;
+        document.getElementById('providerMaxTokens').value = p.maxTokens;
+        document.getElementById('providerTimeout').value = p.timeout;
+        document.getElementById('providerRetries').value = p.retries;
+        document.getElementById('providerStream').checked = p.stream;
+        document.getElementById('providerUseFor').value = p.useFor || 'both';
+      } catch (e) {
+        showToast('Gagal memuat provider: ' + e.message, 'error');
+      }
+    }
+
+    async function saveProvider() {
+      const editId = document.getElementById('providerEditId').value;
+      const body = {
+        name: document.getElementById('providerName').value.trim(),
+        provider: document.getElementById('providerType').value,
+        model: document.getElementById('providerModel').value.trim(),
+        baseUrl: document.getElementById('providerBaseUrl').value.trim(),
+        temperature: parseFloat(document.getElementById('providerTemp').value) || 0.7,
+        maxTokens: parseInt(document.getElementById('providerMaxTokens').value) || 4096,
+        timeout: parseInt(document.getElementById('providerTimeout').value) || 30,
+        retries: parseInt(document.getElementById('providerRetries').value) || 2,
+        stream: document.getElementById('providerStream').checked,
+        useFor: document.getElementById('providerUseFor').value,
+      };
+
+      const apiKey = document.getElementById('providerApiKey').value.trim();
+      if (apiKey) {
+        body.apiKey = apiKey;
+      }
+
+      if (!body.name) return showToast('Nama wajib diisi', 'error');
+      if (!body.model) return showToast('Model wajib diisi', 'error');
+      if (!editId && !apiKey) return showToast('API key wajib diisi', 'error');
+
+      try {
+        if (editId) {
+          await api('PUT', '/admin/providers/' + editId, body);
+          showToast('Provider diupdate');
+        } else {
+          const result = await api('POST', '/admin/providers', body);
+          showToast('Provider dibuat');
+          if (result.id) await api('POST', '/admin/providers/' + result.id + '/activate');
+        }
+        closeProviderModal();
+      } catch (e) {
+        showToast('Gagal menyimpan: ' + e.message, 'error');
+      }
+    }
+
+    async function testProvider() {
+      const btn = document.getElementById('testBtn');
+      const resultEl = document.getElementById('testResult');
+      btn.disabled = true;
+      btn.textContent = 'Testing...';
+      resultEl.className = 'test-result';
+
+      try {
+        const body = {
+          provider: document.getElementById('providerType').value,
+          apiKey: document.getElementById('providerApiKey').value.trim(),
+          model: document.getElementById('providerModel').value.trim(),
+          baseUrl: document.getElementById('providerBaseUrl').value.trim(),
+          timeout: parseInt(document.getElementById('providerTimeout').value) || 15,
+        };
+        if (!body.apiKey) { showToast('Masukkan API key dulu', 'error'); return; }
+        if (!body.model) { showToast('Masukkan model dulu', 'error'); return; }
+
+        const result = await api('POST', '/admin/providers/test', body);
+        if (result.success) {
+          resultEl.className = 'test-result success active';
+          resultEl.innerHTML = '&#10003; Connected! Response: ' + result.responseTimeMs + 'ms' + (result.model ? ' | Model: ' + result.model : '');
+        } else {
+          resultEl.className = 'test-result error active';
+          resultEl.innerHTML = '&#10005; Failed: ' + result.error;
+        }
+      } catch (e) {
+        resultEl.className = 'test-result error active';
+        resultEl.innerHTML = '&#10005; Error: ' + e.message;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Test Connection';
+      }
+    }
+
+    async function testProviderById(id) {
+      try {
+        const result = await api('POST', '/admin/providers/' + id + '/test');
+        if (result.success) {
+          showToast('OK (' + result.responseTimeMs + 'ms)' + (result.model ? ' - ' + result.model : ''));
+        } else {
+          showToast('Failed: ' + result.error, 'error');
+        }
+      } catch (e) {
+        showToast('Error: ' + e.message, 'error');
+      }
+    }
+
+    async function activateProvider(id) {
+      try {
+        await api('POST', '/admin/providers/' + id + '/activate');
+        showToast('Provider diaktifkan');
+        loadProviders();
+      } catch (e) {
+        showToast('Gagal: ' + e.message, 'error');
+      }
+    }
+
+    async function deleteProvider(id, name) {
+      if (!confirm('Hapus provider "' + name + '"?')) return;
+      try {
+        await api('DELETE', '/admin/providers/' + id);
+        showToast('Provider dihapus');
+        loadProviders();
+      } catch (e) {
+        showToast('Gagal: ' + e.message, 'error');
+      }
+    }
+
+    // ── API Keys ──
+
+    async function loadKeys() {
+      try {
+        const { keys } = await api('GET', '/admin/keys');
+        renderKeys(keys);
+      } catch (e) {
+        showToast('Gagal memuat keys: ' + e.message, 'error');
+      }
+    }
+
+    function renderKeys(keys) {
+      const tbody = document.getElementById('keysTableBody');
+      if (!keys.length) {
+        tbody.innerHTML = '<tr><td colspan="6" class="empty"><div class="empty-icon">&#128273;</div><p>Belum ada API key</p><p class="empty-hint">Buat key baru untuk mulai mengakses gateway</p></td></tr>';
+        return;
+      }
+      tbody.innerHTML = keys.map(function(k) {
+        var status = !k.isActive ? 'disabled' : (k.expiresAt && Date.now() > k.expiresAt) ? 'expired' : 'active';
+        var statusLabel = status === 'active' ? 'Aktif' : status === 'expired' ? 'Kadaluarsa' : 'Nonaktif';
+        var created = new Date(k.createdAt).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+        var expires = k.expiresAt ? new Date(k.expiresAt).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Selamanya';
+        return '<tr>' +
+          '<td><div class="key-name">' + escapeHtml(k.name) + '</div><div class="key-id">' + k.id + '</div></td>' +
+          '<td><span class="key-status status-' + status + '">' + statusLabel + '</span></td>' +
+          '<td class="key-usage">' + k.usageTotal.toLocaleString() + '</td>' +
+          '<td class="key-date">' + created + '</td>' +
+          '<td class="key-date">' + expires + '</td>' +
+          '<td><div class="actions">' +
+            '<button class="btn btn-danger btn-sm" onclick="deleteKey(\'' + k.id + '\', \'' + escapeHtml(k.name) + '\')">Hapus</button>' +
+          '</div></td>' +
+        '</tr>';
+      }).join('');
+    }
+
+    function escapeHtml(str) {
+      var div = document.createElement('div');
+      div.textContent = str;
+      return div.innerHTML;
+    }
+
+    function openCreateModal() {
+      document.getElementById('createModal').classList.add('active');
+      document.getElementById('newKeyName').value = '';
+      document.getElementById('newKeyResult').classList.remove('active');
+      document.getElementById('createBtn').disabled = false;
+    }
+    function closeCreateModal() {
+      document.getElementById('createModal').classList.remove('active');
+      loadKeys();
+    }
+
+    async function createKey() {
+      var name = document.getElementById('newKeyName').value.trim();
+      if (!name) return showToast('Nama key wajib diisi', 'error');
+      var expiresIn = document.getElementById('newKeyExpiry').value;
+      var rateLimit = parseInt(document.getElementById('newKeyRateLimit').value) || 60;
+      var dailyLimit = parseInt(document.getElementById('newKeyDailyLimit').value) || 10000;
+      try {
+        document.getElementById('createBtn').disabled = true;
+        var result = await api('POST', '/admin/keys', { name: name, expiresIn: expiresIn, rateLimit: rateLimit, dailyLimit: dailyLimit, permissions: ['chat', 'models', 'transcribe'] });
+        document.getElementById('newKeyValue').textContent = result.key;
+        document.getElementById('newKeyResult').classList.add('active');
+        showToast('API key berhasil dibuat');
+      } catch (e) {
+        showToast('Gagal membuat key: ' + e.message, 'error');
+        document.getElementById('createBtn').disabled = false;
+      }
+    }
+
+    async function deleteKey(keyId, name) {
+      if (!confirm('Hapus key "' + name + '"?')) return;
+      try {
+        await api('DELETE', '/admin/keys/' + keyId);
+        loadKeys();
+        showToast('Key berhasil dihapus');
+      } catch (e) {
+        showToast('Gagal menghapus key: ' + e.message, 'error');
+      }
+    }
+
+    // ── Request Logs ──
+
+    let logsInterval = null;
+
+    async function loadLogs() {
+      try {
+        const { logs } = await api('GET', '/admin/logs?limit=20');
+        renderLogs(logs);
+      } catch (e) {
+        console.warn('[logs] load failed:', e.message);
+      }
+    }
+
+    function renderLogs(logs) {
+      const tbody = document.getElementById('logsTableBody');
+      if (!logs.length) {
+        tbody.innerHTML = '<tr><td colspan="5" class="empty"><div class="empty-icon">&#9889;</div><p>Belum ada request dari Cliply</p><p class="empty-hint">Log akan muncul saat ada request masuk</p></td></tr>';
+        return;
+      }
+      tbody.innerHTML = logs.map(function(log) {
+        var time = new Date(log.timestamp).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        var statusClass = log.status >= 500 ? 'status-5xx' : log.status >= 400 ? 'status-4xx' : log.status >= 200 && log.status < 300 ? 'status-2xx' : 'status-other';
+        var methodLower = log.method.toLowerCase();
+        var methodClass = 'method-' + methodLower;
+        return '<tr>' +
+          '<td class="key-date">' + time + '</td>' +
+          '<td><span class="method-badge ' + methodClass + '">' + log.method + '</span></td>' +
+          '<td style="font-family:monospace;font-size:12px;color:#a3a3a3">' + escapeHtml(log.path) + '</td>' +
+          '<td class="' + statusClass + '">' + log.status + '</td>' +
+          '<td class="key-usage">' + log.duration + 'ms</td>' +
+        '</tr>';
+      }).join('');
+    }
+
+    function startLogsAutoRefresh() {
+      if (logsInterval) return;
+      loadLogs();
+      logsInterval = setInterval(loadLogs, 3000);
+    }
+
+    function stopLogsAutoRefresh() {
+      if (logsInterval) {
+        clearInterval(logsInterval);
+        logsInterval = null;
+      }
+    }
+
+    (async function checkHealth() {
+      try {
+        var res = await fetch(GATEWAY_URL + '/health', { signal: AbortSignal.timeout(5000) });
+        var data = await res.json();
+        var badge = document.getElementById('statusBadge');
+        if (res.ok && data.status === 'ok') {
+          badge.textContent = 'Online';
+          badge.className = 'badge';
+        } else {
+          badge.textContent = 'Error';
+          badge.className = 'badge error';
+        }
+      } catch (e) {
+        var badge = document.getElementById('statusBadge');
+        badge.textContent = 'Offline';
+        badge.className = 'badge error';
+      }
+    })();
+
+    if (window.location.hash) {
+      var hashKey = window.location.hash.slice(1);
+      document.getElementById('adminKey').value = hashKey;
+      adminKey = hashKey;
+      authenticate();
+    }
+  </script>
+</body>
+</html>
