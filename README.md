@@ -113,7 +113,7 @@ Menerima file audio sebagai multipart form-data. Mendukung provider:
 
 | Provider | Model | Method |
 |----------|-------|--------|
-| Groq | `whisper-large-v3` | Multipart form |
+| Groq | `whisper-large-v3-turbo` | Multipart form |
 | OpenAI / Custom | `whisper-1` | Multipart form |
 | Gemini | model dari config | inlineData (base64) |
 
