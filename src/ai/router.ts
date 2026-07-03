@@ -24,7 +24,10 @@ export async function routeChatCompletion(
   const { url, headers, body } = buildProviderRequest(config, messages, stream);
 
   const controller = new AbortController();
-  const timeoutMs = (config.timeout || 30) * 1000;
+  // Streaming needs longer timeout — model "thinking" phase delays first byte
+  const timeoutMs = stream
+    ? Math.max((config.timeout || 30) * 1000, 120_000)
+    : (config.timeout || 30) * 1000;
   const timeout = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
