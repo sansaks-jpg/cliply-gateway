@@ -2,10 +2,13 @@ import { Env, ProviderConfig } from "../types";
 
 const PROVIDER_KEY_PREFIX = "provider:";
 const ACTIVE_PROVIDER_KEY = "config:active_provider_id";
+const CACHE_CHAT_PROVIDER = "cache:active_chat_provider";
+const CACHE_TRANSCRIPTION_PROVIDER = "cache:active_transcription_provider";
 
 export async function saveProvider(env: Env, config: ProviderConfig): Promise<void> {
   config.updatedAt = Date.now();
   await env.API_KEYS.put(PROVIDER_KEY_PREFIX + config.id, JSON.stringify(config));
+  await refreshProviderCache(env);
 }
 
 export async function getProvider(env: Env, id: string): Promise<ProviderConfig | null> {
@@ -31,6 +34,7 @@ export async function deleteProvider(env: Env, id: string): Promise<boolean> {
   if (activeId === id) {
     await env.API_KEYS.delete(ACTIVE_PROVIDER_KEY);
   }
+  await refreshProviderCache(env);
   return true;
 }
 
@@ -42,6 +46,7 @@ export async function setActiveProvider(env: Env, id: string): Promise<void> {
   const config = await getProvider(env, id);
   if (!config) throw new Error("Provider not found");
   await env.API_KEYS.put(ACTIVE_PROVIDER_KEY, id);
+  await refreshProviderCache(env);
 }
 
 export async function getActiveProvider(env: Env): Promise<ProviderConfig | null> {
@@ -51,21 +56,35 @@ export async function getActiveProvider(env: Env): Promise<ProviderConfig | null
 }
 
 export async function getActiveProviderForChat(env: Env): Promise<ProviderConfig | null> {
-  const providers = await listProviders(env);
-  // Find provider marked for chat or both
-  const chatProvider = providers.find(p => p.isActive && (p.useFor === "chat" || p.useFor === "both"));
-  if (chatProvider) return chatProvider;
-  // Fallback to legacy active provider
-  return await getActiveProvider(env);
+  // Try cache first (single get, no list)
+  const cached = await env.API_KEYS.get(CACHE_CHAT_PROVIDER);
+  if (cached) return JSON.parse(cached);
+  // Cache miss — refresh and retry
+  await refreshProviderCache(env);
+  const refreshed = await env.API_KEYS.get(CACHE_CHAT_PROVIDER);
+  return refreshed ? JSON.parse(refreshed) : null;
 }
 
 export async function getActiveProviderForTranscription(env: Env): Promise<ProviderConfig | null> {
+  // Try cache first (single get, no list)
+  const cached = await env.API_KEYS.get(CACHE_TRANSCRIPTION_PROVIDER);
+  if (cached) return JSON.parse(cached);
+  // Cache miss — refresh and retry
+  await refreshProviderCache(env);
+  const refreshed = await env.API_KEYS.get(CACHE_TRANSCRIPTION_PROVIDER);
+  return refreshed ? JSON.parse(refreshed) : null;
+}
+
+export async function refreshProviderCache(env: Env): Promise<void> {
   const providers = await listProviders(env);
-  // Find provider marked for transcription or both
+  const chatProvider = providers.find(p => p.isActive && (p.useFor === "chat" || p.useFor === "both"));
   const transcriptionProvider = providers.find(p => p.isActive && (p.useFor === "transcription" || p.useFor === "both"));
-  if (transcriptionProvider) return transcriptionProvider;
-  // Fallback to legacy active provider
-  return await getActiveProvider(env);
+  const fallback = await getActiveProvider(env);
+
+  await Promise.all([
+    env.API_KEYS.put(CACHE_CHAT_PROVIDER, JSON.stringify(chatProvider || fallback || null)),
+    env.API_KEYS.put(CACHE_TRANSCRIPTION_PROVIDER, JSON.stringify(transcriptionProvider || fallback || null)),
+  ]);
 }
 
 export async function testProviderConnection(
