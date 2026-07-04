@@ -44,16 +44,45 @@ export async function routeChatCompletion(
       throw new Error(config.provider + " returned " + resp.status + ": " + errText.slice(0, 500));
     }
 
-    if (stream && resp.body) {
-      const contentType = resp.headers.get("content-type") || "";
-      const normalizedStream = normalizeStreamResponse(
-        config.provider,
-        resp.body,
-        contentType,
-        config.model,
-      );
+    const responseContentType = resp.headers.get("content-type") || "";
+
+    // Some providers (custom/OpenRouter) ignore stream=true and return plain JSON.
+    // Normalize them: if client asked for streaming but provider returned JSON,
+    // convert it to SSE on-the-fly so the client always gets a consistent stream.
+    if (stream) {
+      if (responseContentType.includes("text/event-stream")) {
+        // Real SSE stream — normalize per-provider format
+        const normalizedStream = normalizeStreamResponse(
+          config.provider,
+          resp.body,
+          responseContentType,
+          config.model,
+        );
+        return {
+          response: new Response(normalizedStream, {
+            headers: {
+              "Content-Type": "text/event-stream",
+              "Cache-Control": "no-cache",
+              "Connection": "keep-alive",
+            },
+          }),
+          provider: config.provider,
+          model: config.model,
+        };
+      }
+
+      // Provider returned non-streaming JSON despite stream=true — convert to SSE
+      const text = await resp.text();
+      let content = "";
+      try {
+        const data = JSON.parse(text) as Record<string, unknown>;
+        content = extractContentFromResponse(config.provider, data);
+      } catch {
+        content = text;
+      }
+      const sseStream = jsonToSseStream(content, config.model);
       return {
-        response: new Response(normalizedStream, {
+        response: new Response(sseStream, {
           headers: {
             "Content-Type": "text/event-stream",
             "Cache-Control": "no-cache",
@@ -316,6 +345,34 @@ function normalizeGeminiStream(body: ReadableStream<Uint8Array>, model: string):
           }
         }
       } catch { /* stream ended */ }
+
+      controller.enqueue(encoder.encode("data: " + JSON.stringify({
+        id: chatId, object: "chat.completion.chunk", created, model,
+        choices: [{ index: 0, delta: {}, finish_reason: "stop" }],
+      }) + "\n\n"));
+      controller.enqueue(encoder.encode("data: [DONE]\n\n"));
+      controller.close();
+    },
+  });
+}
+
+/** Convert a plain text response to SSE stream (for providers that ignore stream=true). */
+function jsonToSseStream(content: string, model: string): ReadableStream<Uint8Array> {
+  const encoder = new TextEncoder();
+  const chatId = "chatcmpl-" + crypto.randomUUID().slice(0, 12);
+  const created = Math.floor(Date.now() / 1000);
+
+  return new ReadableStream({
+    start(controller) {
+      controller.enqueue(encoder.encode("data: " + JSON.stringify({
+        id: chatId, object: "chat.completion.chunk", created, model,
+        choices: [{ index: 0, delta: { role: "assistant", content: "" }, finish_reason: null }],
+      }) + "\n\n"));
+
+      controller.enqueue(encoder.encode("data: " + JSON.stringify({
+        id: chatId, object: "chat.completion.chunk", created, model,
+        choices: [{ index: 0, delta: { content }, finish_reason: null }],
+      }) + "\n\n"));
 
       controller.enqueue(encoder.encode("data: " + JSON.stringify({
         id: chatId, object: "chat.completion.chunk", created, model,
