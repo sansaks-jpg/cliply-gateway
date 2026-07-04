@@ -181,6 +181,31 @@ app.post("/v1/transcribe", async (c) => {
   }
 });
 
+app.get("/v1/providers/status", async (c) => {
+  const keyData = c.get("keyData");
+
+  if (!checkPermission(keyData, "chat") && !checkPermission(keyData, "transcribe")) {
+    return c.json({ error: "Insufficient permissions" }, 403);
+  }
+
+  const { getActiveProviderForChat, getActiveProviderForTranscription } = await import("./services/providers");
+  const [chatProvider, transcribeProvider] = await Promise.all([
+    getActiveProviderForChat(c.env),
+    getActiveProviderForTranscription(c.env),
+  ]);
+
+  return c.json({
+    chat: chatProvider
+      ? { provider: chatProvider.provider, model: chatProvider.model, name: chatProvider.name, isActive: chatProvider.isActive }
+      : null,
+    transcription: transcribeProvider
+      ? { provider: transcribeProvider.provider, model: transcribeProvider.model, name: transcribeProvider.name, isActive: transcribeProvider.isActive }
+      : null,
+    hasChat: !!chatProvider,
+    hasTranscription: !!transcribeProvider,
+  });
+});
+
 app.get("/v1/models", async (c) => {
   const keyData = c.get("keyData");
 
