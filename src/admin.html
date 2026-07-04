@@ -485,9 +485,12 @@
   <div class="toast" id="toast"></div>
 
   <script>
-    const GATEWAY_URL = window.location.pathname.includes('/gateway') 
-      ? window.location.origin + '/gateway' 
-      : window.location.origin;
+    // Detect base path dynamically so it works behind nginx sub-path proxies
+    // (e.g. /gateway/ prefix). Strips trailing /admin or /admin/ from pathname.
+    const _basePath = window.location.pathname
+      .replace(/\/admin(?:\/.*)?$/, '')
+      .replace(/\/+$/, '');
+    const GATEWAY_URL = window.location.origin + (_basePath || '');
     let adminKey = '';
 
     function showToast(msg, type = 'success') {
