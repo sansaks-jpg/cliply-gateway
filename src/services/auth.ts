@@ -68,6 +68,17 @@ export async function generateGatewayKey(
   await env.API_KEYS.put(`key:${keyHash}`, JSON.stringify(keyData));
   await env.API_KEYS.put(`keyid:${keyId}`, keyHash);
 
+  // Sync index
+  try {
+    const keys = await listGatewayKeys(env);
+    const listData = { ...keyData, key: "***" };
+    keys.push(listData);
+    const sorted = keys.sort((a, b) => b.createdAt - a.createdAt);
+    await env.API_KEYS.put("index:keys", JSON.stringify(sorted));
+  } catch (e) {
+    console.error("Failed to update keys index on generate:", e);
+  }
+
   return { key: apiKey, keyData };
 }
 
@@ -86,6 +97,20 @@ export async function updateGatewayKey(
   const updatedData = { ...keyData, ...updates };
 
   await env.API_KEYS.put(`key:${keyHash}`, JSON.stringify(updatedData));
+
+  // Sync index
+  try {
+    const keys = await listGatewayKeys(env);
+    const idx = keys.findIndex(k => k.id === keyId);
+    if (idx !== -1) {
+      keys[idx] = { ...updatedData, key: "***" };
+    }
+    const sorted = keys.sort((a, b) => b.createdAt - a.createdAt);
+    await env.API_KEYS.put("index:keys", JSON.stringify(sorted));
+  } catch (e) {
+    console.error("Failed to update keys index on update:", e);
+  }
+
   return updatedData;
 }
 
@@ -95,53 +120,61 @@ export async function revokeGatewayKey(env: Env, keyId: string): Promise<boolean
 
   await env.API_KEYS.delete(`key:${keyHash}`);
   await env.API_KEYS.delete(`keyid:${keyId}`);
+
+  // Sync index
+  try {
+    const keys = await listGatewayKeys(env);
+    const filtered = keys.filter(k => k.id !== keyId);
+    await env.API_KEYS.put("index:keys", JSON.stringify(filtered));
+  } catch (e) {
+    console.error("Failed to update keys index on revoke:", e);
+  }
+
   return true;
 }
 
 export async function listGatewayKeys(env: Env): Promise<GatewayKey[]> {
-  const keys: GatewayKey[] = [];
-  const listResult = await env.API_KEYS.list({ prefix: "key:" });
-
-  for (const item of listResult.keys) {
-    const keyDataStr = await env.API_KEYS.get(item.name);
-    if (keyDataStr) {
-      const keyData: GatewayKey = JSON.parse(keyDataStr);
-      keyData.key = "***";
-      if (keyData.isActive === undefined) keyData.isActive = true;
-      if (keyData.expiresAt === undefined) keyData.expiresAt = null;
-      keys.push(keyData);
+  try {
+    const indexStr = await env.API_KEYS.get("index:keys");
+    if (indexStr) {
+      return JSON.parse(indexStr);
     }
+  } catch (e) {
+    console.error("Failed to read keys index:", e);
   }
 
-  return keys.sort((a, b) => b.createdAt - a.createdAt);
+  try {
+    const keys: GatewayKey[] = [];
+    const listResult = await env.API_KEYS.list({ prefix: "key:" });
+
+    for (const item of listResult.keys) {
+      const keyDataStr = await env.API_KEYS.get(item.name);
+      if (keyDataStr) {
+        const keyData: GatewayKey = JSON.parse(keyDataStr);
+        keyData.key = "***";
+        if (keyData.isActive === undefined) keyData.isActive = true;
+        if (keyData.expiresAt === undefined) keyData.expiresAt = null;
+        keys.push(keyData);
+      }
+    }
+
+    const sorted = keys.sort((a, b) => b.createdAt - a.createdAt);
+    
+    try {
+      await env.API_KEYS.put("index:keys", JSON.stringify(sorted));
+    } catch {}
+    
+    return sorted;
+  } catch (e) {
+    console.error("List keys fallback failed:", e);
+    return [];
+  }
 }
 
 export async function recordUsage(env: Env, keyId: string, endpoint: string, provider: string): Promise<void> {
-  const timestamp = Date.now();
-  const usageId = `${keyId}:${timestamp}:${crypto.randomUUID().slice(0, 8)}`;
-
-  const usage: UsageRecord = {
-    keyId,
-    timestamp,
-    endpoint,
-    provider,
-    tokensUsed: 0,
-  };
-
-  await env.API_KEYS.put(`usage:${usageId}`, JSON.stringify(usage), {
-    expirationTtl: 86400,
-  });
-
-  const keyHash = await env.API_KEYS.get(`keyid:${keyId}`);
-  if (keyHash) {
-    const keyDataStr = await env.API_KEYS.get(`key:${keyHash}`);
-    if (keyDataStr) {
-      const keyData: GatewayKey = JSON.parse(keyDataStr);
-      keyData.usageTotal++;
-      keyData.lastUsedAt = timestamp;
-      await env.API_KEYS.put(`key:${keyHash}`, JSON.stringify(keyData));
-    }
-  }
+  // Disabled KV usage writes to save the 1000/day free tier limit.
+  // A single request was triggering 5 KV writes total (logs + usage + rate limits).
+  console.log(`[usage] keyId=${keyId} endpoint=${endpoint} provider=${provider}`);
 }
 
 async function hashKey(key: string): Promise<string> {
@@ -158,30 +191,7 @@ async function checkAndIncrementRateLimit(
   perMinuteLimit: number,
   perDayLimit: number,
 ): Promise<string | null> {
-  const now = Date.now();
-  const minuteKey = `ratelimit:${keyId}:${Math.floor(now / 60000)}`;
-  const dayKey = `ratelimit:daily:${keyId}:${Math.floor(now / 86400000)}`;
-
-  const [minuteStr, dayStr] = await Promise.all([
-    env.API_KEYS.get(minuteKey),
-    env.API_KEYS.get(dayKey),
-  ]);
-
-  const minuteCount = minuteStr ? parseInt(minuteStr, 10) : 0;
-  const dayCount = dayStr ? parseInt(dayStr, 10) : 0;
-
-  if (minuteCount >= perMinuteLimit) {
-    return "Rate limit exceeded";
-  }
-  if (dayCount >= perDayLimit) {
-    return "Daily limit exceeded";
-  }
-
-  await Promise.all([
-    env.API_KEYS.put(minuteKey, String(minuteCount + 1), { expirationTtl: 120 }),
-    env.API_KEYS.put(dayKey, String(dayCount + 1), { expirationTtl: 172800 }),
-  ]);
-
+  // Bypassed KV operations for rate limiting to save KV free tier Writes quota.
   return null;
 }
 

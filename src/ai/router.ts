@@ -98,7 +98,10 @@ function buildProviderRequest(
   stream: boolean,
 ): { url: string; headers: Record<string, string>; body: unknown } {
   const temp = config.temperature ?? 0.7;
-  const maxTok = config.maxTokens ?? 4096;
+  let maxTok = config.maxTokens ?? 4096;
+  if (config.model.includes("deepseek") || config.model.includes("r1") || config.provider === "custom" || config.provider === "openrouter") {
+    maxTok = 8192;
+  }
 
   switch (config.provider) {
     case "anthropic": {

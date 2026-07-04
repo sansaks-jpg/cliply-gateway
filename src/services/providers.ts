@@ -8,6 +8,22 @@ const CACHE_TRANSCRIPTION_PROVIDER = "cache:active_transcription_provider";
 export async function saveProvider(env: Env, config: ProviderConfig): Promise<void> {
   config.updatedAt = Date.now();
   await env.API_KEYS.put(PROVIDER_KEY_PREFIX + config.id, JSON.stringify(config));
+  
+  // Sync index
+  try {
+    const providers = await listProviders(env);
+    const existingIdx = providers.findIndex(p => p.id === config.id);
+    if (existingIdx !== -1) {
+      providers[existingIdx] = config;
+    } else {
+      providers.push(config);
+    }
+    const sorted = providers.sort((a, b) => b.updatedAt - a.updatedAt);
+    await env.API_KEYS.put("index:providers", JSON.stringify(sorted));
+  } catch (e) {
+    console.error("Failed to update providers index on save:", e);
+  }
+
   await refreshProviderCache(env);
 }
 
@@ -17,19 +33,49 @@ export async function getProvider(env: Env, id: string): Promise<ProviderConfig 
 }
 
 export async function listProviders(env: Env): Promise<ProviderConfig[]> {
-  const list = await env.API_KEYS.list({ prefix: PROVIDER_KEY_PREFIX });
-  const providers: ProviderConfig[] = [];
-  for (const item of list.keys) {
-    const data = await env.API_KEYS.get(item.name);
-    if (data) providers.push(JSON.parse(data));
+  try {
+    const indexStr = await env.API_KEYS.get("index:providers");
+    if (indexStr) {
+      return JSON.parse(indexStr);
+    }
+  } catch (e) {
+    console.error("Failed to read providers index:", e);
   }
-  return providers.sort((a, b) => b.updatedAt - a.updatedAt);
+
+  try {
+    const list = await env.API_KEYS.list({ prefix: PROVIDER_KEY_PREFIX });
+    const providers: ProviderConfig[] = [];
+    for (const item of list.keys) {
+      const data = await env.API_KEYS.get(item.name);
+      if (data) providers.push(JSON.parse(data));
+    }
+    const sorted = providers.sort((a, b) => b.updatedAt - a.updatedAt);
+    
+    try {
+      await env.API_KEYS.put("index:providers", JSON.stringify(sorted));
+    } catch {}
+    
+    return sorted;
+  } catch (e) {
+    console.error("List providers fallback failed:", e);
+    return [];
+  }
 }
 
 export async function deleteProvider(env: Env, id: string): Promise<boolean> {
   const exists = await env.API_KEYS.get(PROVIDER_KEY_PREFIX + id);
   if (!exists) return false;
   await env.API_KEYS.delete(PROVIDER_KEY_PREFIX + id);
+  
+  // Sync index
+  try {
+    const providers = await listProviders(env);
+    const filtered = providers.filter(p => p.id !== id);
+    await env.API_KEYS.put("index:providers", JSON.stringify(filtered));
+  } catch (e) {
+    console.error("Failed to update providers index on delete:", e);
+  }
+
   const activeId = await getActiveProviderId(env);
   if (activeId === id) {
     await env.API_KEYS.delete(ACTIVE_PROVIDER_KEY);
@@ -121,7 +167,23 @@ export async function testProviderConnection(
       };
     }
 
-    const data = await resp.json() as Record<string, unknown>;
+    const text = await resp.text();
+    let data: Record<string, unknown>;
+    try {
+      data = JSON.parse(text);
+    } catch (e) {
+      // If it contains multiple JSONs or trailing garbage, try to extract the first JSON object
+      const match = text.match(/\{[\s\S]*\}/);
+      if (match) {
+        try {
+          data = JSON.parse(match[0]);
+        } catch (innerE) {
+          throw new Error(`Invalid JSON response: ${text.slice(0, 300)}`);
+        }
+      } else {
+        throw new Error(`Invalid JSON response: ${text.slice(0, 300)}`);
+      }
+    }
     const returnedModel = extractModelFromResponse(config.provider, data);
 
     return { success: true, responseTimeMs, model: returnedModel };
@@ -155,6 +217,7 @@ function buildTestRequest(config: ProviderConfig): {
           max_tokens: 10,
           temperature: 0,
           messages: [{ role: "user", content: testMessages[0].content }],
+          stream: false,
         },
       };
     case "gemini":
@@ -178,6 +241,7 @@ function buildTestRequest(config: ProviderConfig): {
           messages: testMessages,
           temperature: 0,
           max_tokens: 10,
+          stream: false,
         },
       };
     case "openai":
@@ -196,6 +260,7 @@ function buildTestRequest(config: ProviderConfig): {
           messages: testMessages,
           temperature: 0,
           max_tokens: 10,
+          stream: false,
         },
       };
     }

@@ -21,12 +21,14 @@ import {
 const admin = new Hono<{ Bindings: Env }>();
 
 async function constantTimeEqual(a: string, b: string): Promise<boolean> {
-  const encoder = new TextEncoder();
-  const hashA = await crypto.subtle.digest("SHA-256", encoder.encode(a));
-  const hashB = await crypto.subtle.digest("SHA-256", encoder.encode(b));
-  const bytesA = new Uint8Array(hashA);
-  const bytesB = new Uint8Array(hashB);
-  return crypto.subtle.timingSafeEqual(bytesA, bytesB);
+  if (a.length !== b.length) {
+    return false;
+  }
+  let result = 0;
+  for (let i = 0; i < a.length; i++) {
+    result |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  }
+  return result === 0;
 }
 
 admin.use("*", async (c, next) => {
@@ -148,13 +150,19 @@ admin.delete("/providers/:id", async (c) => {
   return c.json({ message: "Provider deleted" });
 });
 
-admin.post("/providers/:id/activate", async (c) => {
+admin.post("/providers/:id/toggle", async (c) => {
   const id = c.req.param("id");
   try {
-    await setActiveProvider(c.env, id);
-    return c.json({ message: "Provider activated" });
+    const config = await getProvider(c.env, id);
+    if (!config) return c.json({ error: "Provider not found" }, 404);
+    
+    // Toggle isActive
+    config.isActive = !config.isActive;
+    await saveProvider(c.env, config);
+    
+    return c.json({ message: `Provider ${config.isActive ? 'activated' : 'deactivated'}`, isActive: config.isActive });
   } catch (e) {
-    return c.json({ error: e instanceof Error ? e.message : "Failed to activate" }, 400);
+    return c.json({ error: e instanceof Error ? e.message : "Failed to toggle" }, 400);
   }
 });
 
@@ -188,6 +196,7 @@ admin.post("/providers/test", async (c) => {
     timeout: typeof timeout === "number" ? timeout : 15,
     retries: 0,
     isActive: true,
+    useFor: "both",
     createdAt: Date.now(),
     updatedAt: Date.now(),
   };
@@ -287,21 +296,24 @@ admin.delete("/keys/:keyId", async (c) => {
 
 admin.get("/keys/:keyId/usage", async (c) => {
   const keyId = c.req.param("keyId");
+  const records: unknown[] = [];
 
-  const usageList = await c.env.API_KEYS.list({ prefix: "usage:" + keyId + ":" });
-  const records = [];
-
-  for (const item of usageList.keys.slice(0, 100)) {
-    const usageStr = await c.env.API_KEYS.get(item.name);
-    if (usageStr) {
-      records.push(JSON.parse(usageStr));
+  try {
+    const usageList = await c.env.API_KEYS.list({ prefix: "usage:" + keyId + ":" });
+    for (const item of usageList.keys.slice(0, 100)) {
+      const usageStr = await c.env.API_KEYS.get(item.name);
+      if (usageStr) {
+        records.push(JSON.parse(usageStr));
+      }
     }
+  } catch (e) {
+    console.error("Failed to list usage records from KV:", e);
   }
 
   return c.json({
     keyId,
     totalRequests: records.length,
-    records: records.sort((a: { timestamp: number }, b: { timestamp: number }) => b.timestamp - a.timestamp),
+    records: records.sort((a: any, b: any) => b.timestamp - a.timestamp),
   });
 });
 
@@ -309,25 +321,31 @@ admin.get("/keys/:keyId/usage", async (c) => {
 
 admin.get("/logs", async (c) => {
   const limit = Math.min(parseInt(c.req.query("limit") || "20", 10), 50);
+  const logs: Array<Record<string, unknown>> = [];
 
-  const list = await c.env.API_KEYS.list({ prefix: "log:", limit: Math.min(limit * 2, 100) });
+  try {
+    const list = await c.env.API_KEYS.list({ prefix: "log:", limit: Math.min(limit * 2, 100) });
 
-  // Parallel KV reads instead of sequential
-  const entries = await Promise.all(
-    list.keys.map(async (item) => {
-      const data = await c.env.API_KEYS.get(item.name);
-      if (!data) return null;
-      try {
-        const entry = JSON.parse(data);
-        if (entry.keyId || (entry.path && entry.path.startsWith("/v1/"))) {
-          return entry;
-        }
-      } catch {}
-      return null;
-    })
-  );
+    // Parallel KV reads instead of sequential
+    const entries = await Promise.all(
+      list.keys.map(async (item) => {
+        const data = await c.env.API_KEYS.get(item.name);
+        if (!data) return null;
+        try {
+          const entry = JSON.parse(data);
+          if (entry.keyId || (entry.path && entry.path.startsWith("/v1/"))) {
+            return entry;
+          }
+        } catch {}
+        return null;
+      })
+    );
+    
+    logs.push(...(entries.filter(Boolean) as Array<Record<string, unknown>>));
+  } catch (e) {
+    console.error("Failed to list request logs from KV:", e);
+  }
 
-  const logs = entries.filter(Boolean) as Array<Record<string, unknown>>;
   logs.sort((a, b) => (b.timestamp as number) - (a.timestamp as number));
   return c.json({ logs: logs.slice(0, limit) });
 });
