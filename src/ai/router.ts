@@ -258,7 +258,74 @@ function normalizeStreamResponse(
   if (provider === "gemini") {
     return normalizeGeminiStream(body, model);
   }
+  // For custom/OpenRouter providers that send reasoning_content instead of content,
+  // normalize the stream so the client always sees a clean SSE with content.
+  if (provider === "custom" || provider === "openrouter") {
+    return normalizeCustomStream(body, model);
+  }
   return body;
+}
+
+/**
+ * Normalize streams where the provider sends reasoning_content but no content
+ * (e.g. DeepSeek via 9router). Moves reasoning_content → content so the client
+ * gets a regular SSE it can parse without falling back to non-streaming JSON.
+ */
+function normalizeCustomStream(body: ReadableStream<Uint8Array>, model: string): ReadableStream<Uint8Array> {
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  const encoder = new TextEncoder();
+  let buffer = "";
+  let chatId = "chatcmpl-" + crypto.randomUUID().slice(0, 12);
+  let created = Math.floor(Date.now() / 1000);
+
+  return new ReadableStream({
+    async start(controller) {
+      controller.enqueue(encoder.encode("data: " + JSON.stringify({
+        id: chatId, object: "chat.completion.chunk", created, model,
+        choices: [{ index: 0, delta: { role: "assistant", content: "" }, finish_reason: null }],
+      }) + "\n\n"));
+
+      try {
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split("\n");
+          buffer = lines.pop() || "";
+
+          for (const line of lines) {
+            if (!line.startsWith("data: ")) continue;
+            const payload = line.slice(6).trim();
+            if (payload === "[DONE]") continue;
+            try {
+              const evt = JSON.parse(payload);
+              const choice = evt.choices?.[0];
+              if (!choice) continue;
+
+              const delta = choice.delta || {};
+              // Some providers (DeepSeek R1/v4 via 9router) send content in
+              // reasoning_content instead of content. Forward it as content.
+              let text = delta.content || delta.reasoning_content || "";
+              if (text) {
+                controller.enqueue(encoder.encode("data: " + JSON.stringify({
+                  id: chatId, object: "chat.completion.chunk", created, model,
+                  choices: [{ index: 0, delta: { content: text }, finish_reason: null }],
+                }) + "\n\n"));
+              }
+            } catch { /* skip malformed */ }
+          }
+        }
+      } catch { /* stream ended */ }
+
+      controller.enqueue(encoder.encode("data: " + JSON.stringify({
+        id: chatId, object: "chat.completion.chunk", created, model,
+        choices: [{ index: 0, delta: {}, finish_reason: "stop" }],
+      }) + "\n\n"));
+      controller.enqueue(encoder.encode("data: [DONE]\n\n"));
+      controller.close();
+    },
+  });
 }
 
 function normalizeAnthropicStream(body: ReadableStream<Uint8Array>, model: string): ReadableStream<Uint8Array> {
