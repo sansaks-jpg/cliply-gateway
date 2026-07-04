@@ -99,8 +99,11 @@ function buildProviderRequest(
 ): { url: string; headers: Record<string, string>; body: unknown } {
   const temp = config.temperature ?? 0.7;
   let maxTok = config.maxTokens ?? 4096;
+  // Reasoning models (DeepSeek R1, etc.) need large token headroom because the
+  // internal reasoning chain can consume 8K+ tokens before any visible content.
+  // Bumping from 8192 to 16384 ensures the JSON answer finishes reliably.
   if (config.model.includes("deepseek") || config.model.includes("r1") || config.provider === "custom" || config.provider === "openrouter") {
-    maxTok = 8192;
+    maxTok = 16384;
   }
 
   switch (config.provider) {
