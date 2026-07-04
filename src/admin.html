@@ -485,7 +485,9 @@
   <div class="toast" id="toast"></div>
 
   <script>
-    const GATEWAY_URL = window.location.origin;
+    const GATEWAY_URL = window.location.pathname.includes('/gateway') 
+      ? window.location.origin + '/gateway' 
+      : window.location.origin;
     let adminKey = '';
 
     function showToast(msg, type = 'success') {

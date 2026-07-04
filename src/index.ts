@@ -10,6 +10,21 @@ type Variables = { keyData: GatewayKey; requestId: string };
 
 const app = new Hono<{ Bindings: Env; Variables: Variables }>();
 
+// Load process.env and inject LocalKV in Node.js compatibility mode (must run first)
+app.use("*", async (c, next) => {
+  if (!c.env) c.env = {} as any;
+  if (typeof process !== "undefined" && process.env) {
+    Object.assign(c.env, process.env);
+    
+    // Inject LocalKV dynamic emulator for Node.js
+    if (!c.env.API_KEYS) {
+      const { LocalKV } = await import("./services/local-kv");
+      c.env.API_KEYS = new LocalKV("./kv.json") as any;
+    }
+  }
+  await next();
+});
+
 // Request logging middleware — only log cliply client requests (has X-API-Key)
 app.use("/v1/*", async (c, next) => {
   const requestId = c.req.header("X-Request-Id") || generateRequestId();
@@ -37,11 +52,8 @@ app.use("/v1/*", async (c, next) => {
   };
 
   const key = "log:" + String(start).padStart(13, "0") + ":" + requestId;
-  // Fire-and-forget KV write — don't block response
-  c.executionCtx.waitUntil(
-    c.env.API_KEYS.put(key, JSON.stringify(logEntry), { expirationTtl: 3600 })
-      .catch((e) => console.error("[log] KV write failed:", e))
-  );
+  // KV writes exhaust the 1,000 free writes/day very fast. Log to console instead.
+  console.log("[request_log]", JSON.stringify(logEntry));
 });
 
 app.use("*", cors({
@@ -59,12 +71,12 @@ app.get("/admin", (c) => c.html(adminHtml));
 
 app.route("/admin", adminRoutes);
 
-const MAX_BODY_BYTES = 10 * 1024 * 1024;
+const MAX_BODY_BYTES = 25 * 1024 * 1024; // 25MB (Maksimal limit asli dari Groq)
 
 app.use("/v1/*", async (c, next) => {
   const contentLength = c.req.header("Content-Length");
   if (contentLength && parseInt(contentLength, 10) > MAX_BODY_BYTES) {
-    return c.json({ error: "Request body too large (max 10MB)" }, 413);
+    return c.json({ error: "Request body too large (max 25MB)" }, 413);
   }
 
   const apiKey = c.req.header("X-API-Key") || c.req.header("Authorization")?.replace("Bearer ", "");
