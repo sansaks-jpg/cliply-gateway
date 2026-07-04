@@ -127,9 +127,11 @@ export async function refreshProviderCache(env: Env): Promise<void> {
   const transcriptionProvider = providers.find(p => p.isActive && (p.useFor === "transcription" || p.useFor === "both"));
   const fallback = await getActiveProvider(env);
 
+  // Kalau gak ada provider yang specifically useFor transcription/both,
+  // jangan pakai fallback — kirim null biar client tau transcription disabled.
   await Promise.all([
     env.API_KEYS.put(CACHE_CHAT_PROVIDER, JSON.stringify(chatProvider || fallback || null)),
-    env.API_KEYS.put(CACHE_TRANSCRIPTION_PROVIDER, JSON.stringify(transcriptionProvider || fallback || null)),
+    env.API_KEYS.put(CACHE_TRANSCRIPTION_PROVIDER, JSON.stringify(transcriptionProvider || null)),
   ]);
 }
 
