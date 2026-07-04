@@ -9,7 +9,12 @@ export async function validateGatewayKey(
   }
 
   const keyHash = await hashKey(apiKey);
-  const keyDataStr = await env.API_KEYS.get(`key:${keyHash}`);
+  let keyDataStr = await env.API_KEYS.get(`key:${keyHash}`);
+
+  // Backwards compat: older builds stored raw keys instead of hashes.
+  if (!keyDataStr) {
+    keyDataStr = await env.API_KEYS.get(`key:${apiKey}`);
+  }
 
   if (!keyDataStr) {
     return { error: "API key not found in database" };
