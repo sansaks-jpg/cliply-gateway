@@ -71,7 +71,7 @@ app.get("/admin", (c) => c.html(adminHtml));
 
 app.route("/admin", adminRoutes);
 
-const MAX_BODY_BYTES = 25 * 1024 * 1024; // 25MB (Maksimal limit asli dari Groq)
+const MAX_BODY_BYTES = 50 * 1024 * 1024; // 50MB — audio file transcription via multipart
 
 app.use("/v1/*", async (c, next) => {
   const contentLength = c.req.header("Content-Length");
