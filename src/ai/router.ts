@@ -11,6 +11,7 @@ export async function routeChatCompletion(
   env: Env,
   messages: ChatMessage[],
   stream: boolean,
+  responseFormat?: unknown,
 ): Promise<RouteResult> {
   const config = await getActiveProviderForChat(env);
   if (!config) {
@@ -21,7 +22,7 @@ export async function routeChatCompletion(
     throw new Error("Active provider is disabled.");
   }
 
-  const { url, headers, body } = buildProviderRequest(config, messages, stream);
+  const { url, headers, body } = buildProviderRequest(config, messages, stream, responseFormat);
 
   const controller = new AbortController();
   // Streaming needs longer timeout — model reasoning phase delays first byte
@@ -126,6 +127,7 @@ function buildProviderRequest(
   config: ProviderConfig,
   messages: ChatMessage[],
   stream: boolean,
+  responseFormat?: any,
 ): { url: string; headers: Record<string, string>; body: unknown } {
   const temp = config.temperature ?? 0.7;
   let maxTok = config.maxTokens ?? 4096;
@@ -175,7 +177,11 @@ function buildProviderRequest(
       if (systemMsgs.length > 0) {
         body.systemInstruction = { parts: [{ text: systemMsgs.map(m => m.content).join("\n\n") }] };
       }
-      body.generationConfig = { temperature: temp, maxOutputTokens: maxTok };
+      body.generationConfig = {
+        temperature: temp,
+        maxOutputTokens: maxTok,
+        ...(responseFormat?.type === "json_object" ? { responseMimeType: "application/json" } : {}),
+      };
       const endpoint = stream ? "streamGenerateContent" : "generateContent";
       return {
         url: "https://generativelanguage.googleapis.com/v1beta/models/" + config.model + ":" + endpoint + "?key=" + config.apiKey + (stream ? "&alt=sse" : ""),
@@ -197,6 +203,7 @@ function buildProviderRequest(
           temperature: temp,
           max_tokens: maxTok,
           stream,
+          ...(responseFormat ? { response_format: responseFormat } : {}),
         },
       };
 
@@ -217,6 +224,7 @@ function buildProviderRequest(
           temperature: temp,
           max_tokens: maxTok,
           stream,
+          ...(responseFormat ? { response_format: responseFormat } : {}),
         },
       };
     }

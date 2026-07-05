@@ -127,7 +127,7 @@ app.post("/v1/chat/completions", async (c) => {
   const stream = !!body.stream;
 
   try {
-    const result = await routeChatCompletion(c.env, body.messages, stream);
+    const result = await routeChatCompletion(c.env, body.messages, stream, body.response_format);
 
     try {
       await recordUsage(c.env, keyData.id, "/v1/chat/completions", result.provider);
