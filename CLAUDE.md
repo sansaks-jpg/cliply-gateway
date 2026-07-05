@@ -11,7 +11,7 @@ Gateway proxy AI — dual-platform: **Cloudflare Workers** (branch `main`) dan *
 | Item | Detail |
 |------|--------|
 | Entry point | `src/index.ts` |
-| Deploy | `npm run deploy` |
+| Deploy | `wrangler deploy` |
 | Database | Cloudflare KV (built-in) |
 
 ### Command
@@ -40,22 +40,39 @@ wrangler.toml      ← config Cloudflare
 | Database | `kv.json` (file lokal, emulasi Cloudflare KV) |
 | Nginx | `https://insightradio.duckdns.org/gateway/` → `127.0.0.1:8081` |
 
-### Build lokal (Windows)
+### Build & Deploy — Step by Step
+
+#### A. Build di lokal (Windows)
 ```bash
 git checkout feat/vps-node-deployment
+git pull origin feat/vps-node-deployment   # pastikan latest
 npx esbuild src/node.ts --bundle --platform=node --outfile=dist/node.js --loader:.html=text
 ```
 
-### Deploy
-```bash
+#### B. Upload ke VPS & Restart
+```powershell
+# Upload file build
 scp -i icecast-server_key.pem dist/node.js azureuser@10.0.0.1:/home/azureuser/cliply-gateway/node.js
 
+# SSH ke VPS & restart
 ssh -i icecast-server_key.pem azureuser@10.0.0.1
+
+# Di dalam sesi SSH:
+cd /home/azureuser/cliply-gateway
+pm2 restart cliply-gateway --update-env
+pm2 logs cliply-gateway --lines 5   # cek apakah error
+exit
+```
+
+#### C. Satu baris penuh (copy-paste aja):
+```powershell
+# Build + upload + restart + test health
+npx esbuild src/node.ts --bundle --platform=node --outfile=dist/node.js --loader:.html=text && scp -i icecast-server_key.pem dist/node.js azureuser@10.0.0.1:/home/azureuser/cliply-gateway/node.js && ssh -i icecast-server_key.pem azureuser@10.0.0.1 "pm2 restart cliply-gateway --update-env && sleep 2 && curl -s http://127.0.0.1:8081/health"
 ```
 
 ### PM2 di VPS
 ```bash
-# Start
+# Start (pertama kali)
 cd /home/azureuser/cliply-gateway
 pm2 start node.js --name cliply-gateway --node-args="--env-file=.env"
 
@@ -67,9 +84,15 @@ pm2 logs cliply-gateway --lines 20
 
 # Status
 pm2 status
+
+# Stop
+pm2 stop cliply-gateway
+
+# Hapus dari PM2
+pm2 delete cliply-gateway
 ```
 
-### Nginx Config
+### Nginx Config (sudah di VPS, tinggal referensi)
 ```nginx
 location /gateway/ {
     proxy_pass http://127.0.0.1:8081/;
