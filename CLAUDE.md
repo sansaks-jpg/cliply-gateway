@@ -1,123 +1,75 @@
-# CLAUDE.md — Cliply API Gateway Guide
+# Cliply API Gateway
 
-## Overview
+Gateway proxy AI — dual-platform: **Cloudflare Workers** (branch `main`) dan **VPS Node.js** (branch `feat/vps-node-deployment`).
 
-Cliply API Gateway adalah reverse proxy dan router API berbasis **Hono** yang menjembatani Cliply Client dengan berbagai provider LLM/AI (9router, Groq, Gemini, OpenAI). Gateway menangani verifikasi API key, load-balancing provider, tracking usage, dan rate-limiting.
-
-Gateway memiliki arsitektur **Dual-Platform**: kode yang sama bisa di-deploy ke Cloudflare Workers (`main`) maupun VPS Linux Node.js/PM2 (`feat/vps-node-deployment`).
+> **⚠️ PENTING:** Kedua platform punya **branch terpisah**. Jangan commit perubahan VPS ke `main` atau sebaliknya.
 
 ---
 
-## Branch Strategy — JANGAN SAMPAI SALAH
+## 🔵 Cloudflare Workers — Branch: `main`
 
-| Branch | Target | Entry Point | Build Output |
-|--------|--------|-------------|--------------|
-| **`main`** | **Cloudflare Workers** (serverless) | `src/index.ts` | `wrangler deploy` langsung |
-| **`feat/vps-node-deployment`** | **VPS Linux / Node.js PM2** | `src/node.ts` | `dist/node.js` (via esbuild) |
+| Item | Detail |
+|------|--------|
+| Entry point | `src/index.ts` |
+| Deploy | `npm run deploy` |
+| Database | Cloudflare KV (built-in) |
 
-**Aturan:**
-- JANGAN commit perubahan VPS ke `main` — ntar error Cloudflare.
-- JANGAN commit perubahan Workers ke `feat/vps-node-deployment` — ntar error Node.js.
-- Kode sumber (`src/`) sama di kedua branch, bedanya cuma entry point dan build step.
-
----
-
-## Command Reference
-
-### 1. Cloudflare Workers — branch `main`
+### Command
 ```bash
 git checkout main
-npm run dev          # Wrangler dev server lokal
-npm run deploy       # Deploy ke Cloudflare Workers
-npm run deploy:staging
-npm run tail         # Stream log dari Cloudflare Workers
+npm run dev                  # Wrangler dev server lokal
+npm run deploy               # Deploy ke Cloudflare Workers
+npm run deploy:staging       # Deploy ke staging
+npm run tail                 # Stream log workers
 ```
 
-### 2. VPS Node.js (AZURE VM) — branch `feat/vps-node-deployment`
+### File penting
+```
+src/index.ts       ← entry point (Hono app)
+wrangler.toml      ← config Cloudflare
+```
 
-**Build locally (Windows):**
+---
+
+## 🟢 VPS Node.js (Azure VM) — Branch: `feat/vps-node-deployment`
+
+| Item | Detail |
+|------|--------|
+| Entry point | `src/node.ts` (import + serve port 8081) |
+| Build | `esbuild src/node.ts ...` → `dist/node.js` |
+| Database | `kv.json` (file lokal, emulasi Cloudflare KV) |
+| Nginx | `https://insightradio.duckdns.org/gateway/` → `127.0.0.1:8081` |
+
+### Build lokal (Windows)
 ```bash
 git checkout feat/vps-node-deployment
 npx esbuild src/node.ts --bundle --platform=node --outfile=dist/node.js --loader:.html=text
 ```
 
-**Deploy ke VPS:**
+### Deploy
 ```bash
-scp -i <key.pem> dist/node.js azureuser@10.0.0.1:/home/azureuser/cliply-gateway/node.js
+scp -i icecast-server_key.pem dist/node.js azureuser@10.0.0.1:/home/azureuser/cliply-gateway/node.js
 
-ssh -i <key.pem> azureuser@10.0.0.1
-# lalu di VPS:
-cd /home/azureuser/cliply-gateway
-pm2 restart cliply-gateway --update-env
+ssh -i icecast-server_key.pem azureuser@10.0.0.1
 ```
 
-**Atau rebuild langsung di VPS (kalau ada git & npm):**
+### PM2 di VPS
 ```bash
-ssh azureuser@10.0.0.1
+# Start
 cd /home/azureuser/cliply-gateway
-git fetch origin && git checkout feat/vps-node-deployment && git pull
-npm install
-npx esbuild src/node.ts --bundle --platform=node --outfile=dist/node.js --loader:.html=text
-pm2 restart cliply-gateway --update-env
-```
-
-**PM2 di VPS:**
-```bash
-pm2 status                          # Cek status
 pm2 start node.js --name cliply-gateway --node-args="--env-file=.env"
-pm2 restart cliply-gateway
-pm2 stop cliply-gateway
-pm2 logs cliply-gateway --lines 20  # Lihat error terbaru
+
+# Restart setelah deploy
+pm2 restart cliply-gateway --update-env
+
+# Logs
+pm2 logs cliply-gateway --lines 20
+
+# Status
+pm2 status
 ```
 
-### 3. Quality & Types
-```bash
-npm run typecheck   # tsc validation
-npm run test        # Vitest unit tests
-```
-
----
-
-## Directory Structure
-
-```
-cliply-api-gateway/
-├── dist/
-│   └── node.js             # Bundle hasil build VPS (ignore di main)
-├── src/
-│   ├── index.ts            # Entrypoint Hono untuk Cloudflare Workers
-│   ├── node.ts             # Entrypoint server untuk VPS Node.js (pake @hono/node-server)
-│   ├── admin.html          # Admin dashboard (auto-detect base path utk nginx sub-path)
-│   ├── types.ts            # TypeScript interfaces
-│   ├── ai/
-│   │   └── router.ts       # Proxy handler AI request (streaming, maxTok, model fallback)
-│   ├── routes/
-│   │   └── admin.ts        # API rute administrasi (keys, providers, testing)
-│   └── services/
-│       ├── auth.ts         # Otentikasi API Key & rate limiting
-│       ├── providers.ts    # Pengelolaan provider AI & caching
-│       └── local-kv.ts     # Emulator KV untuk Node.js (file `kv.json`)
-├── wrangler.toml           # Konfigurasi Cloudflare Workers
-├── package.json
-└── tsconfig.json
-```
-
----
-
-## Dual-Platform Architecture
-
-### Injeksi KV Dinamis
-Middleware di `src/index.ts` mendeteksi runtime:
-- **Cloudflare Workers**: Binding `API_KEYS` dari Cloudflare KV langsung.
-- **Node.js VPS**: `LocalKV` di-inject otomatis, baca/tulis ke `kv.json`.
-
-### Catatan Build
-- Entry point berbeda: `index.ts` (CF Workers) vs `node.ts` (VPS).
-- `node.ts` cuma 9 baris — import app + serve di port 8081.
-- Build VPS perlu `--loader:.html=text` biar admin.html kebundle.
-
-### Nginx Reverse Proxy (VPS)
-Gateway jalan di `127.0.0.1:8081`. Nginx expose via sub-path `/gateway/`:
+### Nginx Config
 ```nginx
 location /gateway/ {
     proxy_pass http://127.0.0.1:8081/;
@@ -127,25 +79,112 @@ location /gateway/ {
     proxy_set_header X-Forwarded-Proto $scheme;
     proxy_buffering off;
     proxy_cache off;
+    client_max_body_size 50m;  # untuk audio transcription
 }
 ```
 *Trailing slash di `proxy_pass` penting — Nginx potong prefix `/gateway`.*
 
+### File penting
+```
+src/node.ts               ← entry point VPS (pake @hono/node-server)
+src/index.ts              ← Hono app (sama untuk kedua platform)
+src/services/local-kv.ts  ← emulator KV file json
+dist/node.js              ← hasil build (gaboleh di-commit, via .gitignore)
+kv.json                   ← database lokal (di VPS)
+```
+
 ---
 
-## Key Configurations
+## ⚙️ Semua Platform — Code Sama
 
-### 1. max_tokens untuk Reasoning Models
-Di `src/ai/router.ts`, model DeepSeek R1 / custom / OpenRouter dinaikkan `max_tokens`-nya ke **16384** (naik dari 8192) karena reasoning chain-nya makan 8K+ token sebelum output JSON.
+`src/` isinya sama di kedua branch. Yang beda cuma:
 
-### 2. Rate Limiting Bypass
-Mode produksi: operasi tulis KV untuk rate-limit per menit di-bypass biar 0 kuota KV writes.
+| Aspek | `main` (CF Workers) | `feat/vps-node-deployment` (VPS) |
+|-------|--------------------|----------------------------------|
+| Entry point | `src/index.ts` | `src/node.ts` |
+| Build step | `wrangler deploy` | `esbuild src/node.ts ...` |
+| Database | Cloudflare KV | `kv.json` (LocalKV) |
+| API prefix | `/` | `/gateway/` (via nginx) |
+
+Cara maintain: coding di branch `feat/vps-node-deployment` dan `main` masing-masing, jangan merge antar branch.
 
 ---
 
-## Environment Variables
+## 🔌 API Routes
 
-| Variable | Default | Keterangan |
-|----------|---------|------------|
-| `ADMIN_API_KEY` | — | Key untuk dashboard admin (header: `X-Admin-Key`) |
-| `ENVIRONMENT` | `production` | `production` atau `staging` |
+| Method | Path | Auth | Keterangan |
+|--------|------|------|------------|
+| GET | `/health` | — | Health check |
+| GET | `/` | — | Admin dashboard (HTML) |
+| GET | `/admin` | `X-Admin-Key` | Admin dashboard |
+| GET | `/admin/health` | `X-Admin-Key` | Admin health |
+| GET | `/admin/providers` | `X-Admin-Key` | List providers |
+| POST | `/admin/providers` | `X-Admin-Key` | Tambah provider |
+| POST | `/admin/providers/:id/toggle` | `X-Admin-Key` | Aktif/nonaktif provider |
+| GET | `/admin/keys` | `X-Admin-Key` | List API keys |
+| POST | `/admin/keys` | `X-Admin-Key` | Buat API key |
+| GET | `/v1/providers/status` | `X-API-Key` | Cek status active provider |
+| POST | `/v1/chat/completions` | `X-API-Key` | LLM chat (streaming & non) |
+| POST | `/v1/transcribe` | `X-API-Key` | Audio transcription |
+| GET | `/v1/models` | `X-API-Key` | Model info |
+
+---
+
+## 🧠 Provider Config
+
+Setiap provider punya field:
+- `name`, `provider`, `apiKey`, `model`
+- `useFor`: `chat` | `transcription` | `both`
+- `isActive`: aktif/nonaktif (bisa toggle via admin)
+- `stream`: true/false
+
+Gateway otomatis normalize stream dari provider:
+- **Anthropic** → SSE OpenAI-format
+- **Gemini** → SSE OpenAI-format  
+- **Custom/OpenRouter** → `reasoning_content` di-fwd jadi `content`
+
+Kalau provider transcription gak ada yang aktif, `GET /v1/providers/status` balikin `hasTranscription: false` — client bisa skip gateway transcription.
+
+---
+
+## 🔐 Environment Variables
+
+| Variable | Required | Keterangan |
+|----------|----------|------------|
+| `ADMIN_API_KEY` | ✅ | Key admin dashboard (header: `X-Admin-Key`) |
+| `ENVIRONMENT` | ❌ | `production` / `staging` (default: production) |
+
+---
+
+## 📁 Directory Structure
+
+```
+cliply-api-gateway/
+├── dist/
+│   └── node.js             # Build VPS (ignore di main, ada di feat/vps-node-deployment)
+├── src/
+│   ├── index.ts            # Hono app — sama untuk kedua platform
+│   ├── node.ts             # Entry VPS: serve port 8081 (cuma di feat/vps-node-deployment)
+│   ├── admin.html          # Admin dashboard
+│   ├── types.ts            # TypeScript interfaces
+│   ├── ai/
+│   │   └── router.ts       # Proxy AI (streaming, maxTok, normalisasi provider)
+│   ├── routes/
+│   │   └── admin.ts        # Admin routes (providers, keys)
+│   └── services/
+│       ├── auth.ts         # API key auth & rate limiting
+│       ├── providers.ts    # Provider management & caching
+│       └── local-kv.ts     # Emulator KV file json (cuma dipake di VPS)
+├── wrangler.toml           # Config Cloudflare Workers
+├── package.json
+└── tsconfig.json
+```
+
+---
+
+## 🧪 Quality
+
+```bash
+npm run typecheck   # tsc validation
+npm run test        # Vitest unit tests
+```
