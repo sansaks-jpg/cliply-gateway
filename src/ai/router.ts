@@ -304,9 +304,10 @@ function normalizeCustomStream(body: ReadableStream<Uint8Array>, model: string):
               if (!choice) continue;
 
               const delta = choice.delta || {};
-              // Some providers (DeepSeek R1/v4 via 9router) send content in
-              // reasoning_content instead of content. Forward it as content.
-              let text = delta.content || delta.reasoning_content || "";
+              // Hanya forward content asli — reasoning_content adalah
+              // chain-of-thought internal model, bukan jawaban final.
+              // Client akan fallback ke non-streaming kalo content kosong.
+              let text = delta.content || "";
               if (text) {
                 controller.enqueue(encoder.encode("data: " + JSON.stringify({
                   id: chatId, object: "chat.completion.chunk", created, model,
