@@ -24,9 +24,10 @@ export async function routeChatCompletion(
   const { url, headers, body } = buildProviderRequest(config, messages, stream);
 
   const controller = new AbortController();
-  // Streaming needs longer timeout — model "thinking" phase delays first byte
+  // Streaming needs longer timeout — model reasoning phase delays first byte
+  // dan bisa makan waktu >3 menit buat transkrip panjang
   const timeoutMs = stream
-    ? Math.max((config.timeout || 30) * 1000, 120_000)
+    ? Math.max((config.timeout || 30) * 1000, 300_000)
     : (config.timeout || 30) * 1000;
   const timeout = setTimeout(() => controller.abort(), timeoutMs);
 
@@ -304,10 +305,9 @@ function normalizeCustomStream(body: ReadableStream<Uint8Array>, model: string):
               if (!choice) continue;
 
               const delta = choice.delta || {};
-              // Hanya forward content asli — reasoning_content adalah
-              // chain-of-thought internal model, bukan jawaban final.
-              // Client akan fallback ke non-streaming kalo content kosong.
-              let text = delta.content || "";
+              // Move reasoning_content to content so the client gets a regular SSE
+              // it can parse without falling back to non-streaming JSON.
+              let text = delta.content || delta.reasoning_content || "";
               if (text) {
                 controller.enqueue(encoder.encode("data: " + JSON.stringify({
                   id: chatId, object: "chat.completion.chunk", created, model,
