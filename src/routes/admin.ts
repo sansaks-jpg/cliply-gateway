@@ -177,11 +177,14 @@ admin.post("/providers/:id/test", async (c) => {
 
 admin.post("/providers/test", async (c) => {
   const body = await c.req.json();
-  const { provider, apiKey, model, baseUrl, timeout } = body;
+  const { provider, apiKey, model, baseUrl, timeout, useFor } = body;
 
   if (!provider || !apiKey || !model) {
     return c.json({ error: "provider, apiKey, and model are required" }, 400);
   }
+  
+  const validUseFor = ["chat", "transcription", "both"];
+  const useForValue = validUseFor.includes(useFor) ? useFor : "both";
 
   const config: ProviderConfig = {
     id: "test",
@@ -196,7 +199,7 @@ admin.post("/providers/test", async (c) => {
     timeout: typeof timeout === "number" ? timeout : 15,
     retries: 0,
     isActive: true,
-    useFor: "both",
+    useFor: useForValue as "chat" | "transcription" | "both",
     createdAt: Date.now(),
     updatedAt: Date.now(),
   };

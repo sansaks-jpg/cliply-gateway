@@ -22,69 +22,72 @@ export async function routeChatCompletion(
     throw new Error("Active provider is disabled.");
   }
 
-  const { url, headers, body } = buildProviderRequest(config, messages, stream, responseFormat);
+  const makeRequest = async (payload: { url: string; headers: Record<string, string>; body: unknown }) => {
+    const controller = new AbortController();
+    const timeoutMs = stream
+      ? Math.max((config.timeout || 30) * 1000, 300_000)
+      : (config.timeout || 30) * 1000;
+    const timeout = setTimeout(() => controller.abort(), timeoutMs);
 
-  const controller = new AbortController();
-  // Streaming needs longer timeout — model reasoning phase delays first byte
-  // dan bisa makan waktu >3 menit buat transkrip panjang
-  const timeoutMs = stream
-    ? Math.max((config.timeout || 30) * 1000, 300_000)
-    : (config.timeout || 30) * 1000;
-  const timeout = setTimeout(() => controller.abort(), timeoutMs);
-
-  try {
-    const resp = await fetch(url, {
-      method: "POST",
-      headers,
-      body: JSON.stringify(body),
-      signal: controller.signal,
-    });
-    clearTimeout(timeout);
-
-    if (!resp.ok) {
-      const errText = await resp.text();
-      throw new Error(config.provider + " returned " + resp.status + ": " + errText.slice(0, 500));
+    try {
+      const resp = await fetch(payload.url, {
+        method: "POST",
+        headers: payload.headers,
+        body: JSON.stringify(payload.body),
+        signal: controller.signal,
+      });
+      clearTimeout(timeout);
+      return resp;
+    } catch (e) {
+      clearTimeout(timeout);
+      throw e;
     }
+  };
 
-    const responseContentType = resp.headers.get("content-type") || "";
+  const initialPayload = buildProviderRequest(config, messages, stream, responseFormat);
+  let resp = await makeRequest(initialPayload);
 
-    // Some providers (custom/OpenRouter) ignore stream=true and return plain JSON.
-    // Normalize them: if client asked for streaming but provider returned JSON,
-    // convert it to SSE on-the-fly so the client always gets a consistent stream.
-    if (stream) {
-      if (responseContentType.includes("text/event-stream")) {
-        // Real SSE stream — normalize per-provider format
-        const normalizedStream = normalizeStreamResponse(
-          config.provider,
-          resp.body,
-          responseContentType,
-          config.model,
-        );
-        return {
-          response: new Response(normalizedStream, {
-            headers: {
-              "Content-Type": "text/event-stream",
-              "Cache-Control": "no-cache",
-              "Connection": "keep-alive",
-            },
-          }),
-          provider: config.provider,
-          model: config.model,
-        };
+  // Fallback: If failed because model does not support response_format/json_object, retry without response_format
+  if (!resp.ok && resp.status === 400 && responseFormat) {
+    const errText = await resp.clone().text();
+    const errLower = errText.toLowerCase();
+    if (
+      errLower.includes("response_format") ||
+      errLower.includes("json_object") ||
+      errLower.includes("compatible") ||
+      errLower.includes("structured") ||
+      errLower.includes("schema")
+    ) {
+      console.warn(`[gateway] Provider rejected response_format: ${errText.slice(0, 200)}. Retrying without response_format...`);
+      const fallbackPayload = buildProviderRequest(config, messages, stream, undefined);
+      resp = await makeRequest(fallbackPayload);
+    }
+  }
+
+  if (!resp.ok) {
+    const errText = await resp.text();
+    throw new Error(config.provider + " returned " + resp.status + ": " + errText.slice(0, 500));
+  }
+
+  const responseContentType = resp.headers.get("content-type") || "";
+
+  // Some providers (custom/OpenRouter) ignore stream=true and return plain JSON.
+  // Normalize them: if client asked for streaming but provider returned JSON,
+  // convert it to SSE on-the-fly so the client always gets a consistent stream.
+  if (stream) {
+    if (responseContentType.includes("text/event-stream")) {
+      if (!resp.body) {
+        throw new Error("Response body is empty or null for event-stream");
       }
-
-      // Provider returned non-streaming JSON despite stream=true — convert to SSE
-      const text = await resp.text();
-      let content = "";
-      try {
-        const data = JSON.parse(text) as Record<string, unknown>;
-        content = extractContentFromResponse(config.provider, data);
-      } catch {
-        content = text;
-      }
-      const sseStream = jsonToSseStream(content, config.model);
+      // Real SSE stream — normalize per-provider format
+      const normalizedStream = normalizeStreamResponse(
+        config.provider,
+        resp.body,
+        responseContentType,
+        config.model,
+      );
       return {
-        response: new Response(sseStream, {
+        response: new Response(normalizedStream, {
           headers: {
             "Content-Type": "text/event-stream",
             "Cache-Control": "no-cache",
@@ -96,31 +99,50 @@ export async function routeChatCompletion(
       };
     }
 
-    const data = await resp.json() as Record<string, unknown>;
-    const content = extractContentFromResponse(config.provider, data);
-    const normalized = {
-      id: "chatcmpl-" + crypto.randomUUID().slice(0, 12),
-      object: "chat.completion",
-      created: Math.floor(Date.now() / 1000),
-      model: config.model,
-      choices: [{
-        index: 0,
-        message: { role: "assistant", content },
-        finish_reason: "stop",
-      }],
-    };
-
+    // Provider returned non-streaming JSON despite stream=true — convert to SSE
+    const text = await resp.text();
+    let content = "";
+    try {
+      const data = JSON.parse(text) as Record<string, unknown>;
+      content = extractContentFromResponse(config.provider, data);
+    } catch {
+      content = text;
+    }
+    const sseStream = jsonToSseStream(content, config.model);
     return {
-      response: new Response(JSON.stringify(normalized), {
-        headers: { "Content-Type": "application/json" },
+      response: new Response(sseStream, {
+        headers: {
+          "Content-Type": "text/event-stream",
+          "Cache-Control": "no-cache",
+          "Connection": "keep-alive",
+        },
       }),
       provider: config.provider,
       model: config.model,
     };
-  } catch (e) {
-    clearTimeout(timeout);
-    throw e;
   }
+
+  const data = await resp.json() as Record<string, unknown>;
+  const content = extractContentFromResponse(config.provider, data);
+  const normalized = {
+    id: "chatcmpl-" + crypto.randomUUID().slice(0, 12),
+    object: "chat.completion",
+    created: Math.floor(Date.now() / 1000),
+    model: config.model,
+    choices: [{
+      index: 0,
+      message: { role: "assistant", content },
+      finish_reason: "stop",
+    }],
+  };
+
+  return {
+    response: new Response(JSON.stringify(normalized), {
+      headers: { "Content-Type": "application/json" },
+    }),
+    provider: config.provider,
+    model: config.model,
+  };
 }
 
 function buildProviderRequest(

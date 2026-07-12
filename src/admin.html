@@ -691,6 +691,7 @@
           model: document.getElementById('providerModel').value.trim(),
           baseUrl: document.getElementById('providerBaseUrl').value.trim(),
           timeout: parseInt(document.getElementById('providerTimeout').value) || 15,
+          useFor: document.getElementById('providerUseFor').value,
         };
         if (!body.apiKey) { showToast('Masukkan API key dulu', 'error'); return; }
         if (!body.model) { showToast('Masukkan model dulu', 'error'); return; }

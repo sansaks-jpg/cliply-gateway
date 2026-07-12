@@ -126,11 +126,12 @@ export async function refreshProviderCache(env: Env): Promise<void> {
   const chatProvider = providers.find(p => p.isActive && (p.useFor === "chat" || p.useFor === "both"));
   const transcriptionProvider = providers.find(p => p.isActive && (p.useFor === "transcription" || p.useFor === "both"));
   const fallback = await getActiveProvider(env);
+  const fallbackChat = fallback && fallback.useFor !== "transcription" ? fallback : null;
 
   // Kalau gak ada provider yang specifically useFor transcription/both,
   // jangan pakai fallback — kirim null biar client tau transcription disabled.
   await Promise.all([
-    env.API_KEYS.put(CACHE_CHAT_PROVIDER, JSON.stringify(chatProvider || fallback || null)),
+    env.API_KEYS.put(CACHE_CHAT_PROVIDER, JSON.stringify(chatProvider || fallbackChat || null)),
     env.API_KEYS.put(CACHE_TRANSCRIPTION_PROVIDER, JSON.stringify(transcriptionProvider || null)),
   ]);
 }
@@ -204,6 +205,16 @@ function buildTestRequest(config: ProviderConfig): {
   body: unknown;
 } {
   const testMessages = [{ role: "user" as const, content: "Say 'ok' and nothing else." }];
+  
+  // If this is a transcription provider, the model won't support chat completions.
+  // Use a fallback chat model just to verify the API key works.
+  let testModel = config.model;
+  if (config.useFor === "transcription") {
+    if (config.provider === "groq") testModel = "llama-3.1-8b-instant";
+    else if (config.provider === "openai") testModel = "gpt-4o-mini";
+    else if (config.provider === "gemini") testModel = "gemini-1.5-flash";
+    else if (config.provider === "anthropic") testModel = "claude-3-haiku-20240307";
+  }
 
   switch (config.provider) {
     case "anthropic":
@@ -215,7 +226,7 @@ function buildTestRequest(config: ProviderConfig): {
           "anthropic-version": "2024-10-22",
         },
         body: {
-          model: config.model,
+          model: testModel,
           max_tokens: 10,
           temperature: 0,
           messages: [{ role: "user", content: testMessages[0].content }],
@@ -224,7 +235,7 @@ function buildTestRequest(config: ProviderConfig): {
       };
     case "gemini":
       return {
-        url: "https://generativelanguage.googleapis.com/v1beta/models/" + config.model + ":generateContent?key=" + config.apiKey,
+        url: "https://generativelanguage.googleapis.com/v1beta/models/" + testModel + ":generateContent?key=" + config.apiKey,
         headers: { "Content-Type": "application/json" },
         body: {
           contents: [{ role: "user", parts: [{ text: testMessages[0].content }] }],
@@ -239,7 +250,7 @@ function buildTestRequest(config: ProviderConfig): {
           "Authorization": "Bearer " + config.apiKey,
         },
         body: {
-          model: config.model,
+          model: testModel,
           messages: testMessages,
           temperature: 0,
           max_tokens: 10,
@@ -258,7 +269,7 @@ function buildTestRequest(config: ProviderConfig): {
           "Authorization": "Bearer " + config.apiKey,
         },
         body: {
-          model: config.model,
+          model: testModel,
           messages: testMessages,
           temperature: 0,
           max_tokens: 10,

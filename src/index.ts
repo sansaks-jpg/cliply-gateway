@@ -219,9 +219,9 @@ app.get("/v1/models", async (c) => {
     console.error("Usage recording failed:", e);
   }
 
-  // Return the active provider's model info
-  const { getActiveProvider } = await import("./services/providers");
-  const provider = await getActiveProvider(c.env);
+  // Return the active chat provider's model info
+  const { getActiveProviderForChat } = await import("./services/providers");
+  const provider = await getActiveProviderForChat(c.env);
 
   const models = provider ? [{
     id: provider.model,
