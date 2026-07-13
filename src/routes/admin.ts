@@ -74,7 +74,7 @@ admin.get("/providers/:id", async (c) => {
 
 admin.post("/providers", async (c) => {
   const body = await c.req.json();
-  const { name, provider, apiKey, model, baseUrl, temperature, maxTokens, stream, timeout, retries, useFor } = body;
+  const { name, provider, apiKey, model, baseUrl, temperature, maxTokens, stream, streamTranscribe, timeout, retries, useFor } = body;
 
   if (!name || !provider || !apiKey || !model) {
     return c.json({ error: "name, provider, apiKey, and model are required" }, 400);
@@ -98,6 +98,7 @@ admin.post("/providers", async (c) => {
     temperature: typeof temperature === "number" ? temperature : 0.7,
     maxTokens: typeof maxTokens === "number" ? maxTokens : 4096,
     stream: stream !== false,
+    streamTranscribe: streamTranscribe !== false,
     timeout: typeof timeout === "number" ? timeout : 30,
     retries: typeof retries === "number" ? retries : 2,
     isActive: true,
@@ -133,6 +134,7 @@ admin.put("/providers/:id", async (c) => {
     temperature: body.temperature !== undefined ? body.temperature : existing.temperature,
     maxTokens: body.maxTokens !== undefined ? body.maxTokens : existing.maxTokens,
     stream: body.stream !== undefined ? body.stream : existing.stream,
+    streamTranscribe: body.streamTranscribe !== undefined ? body.streamTranscribe : existing.streamTranscribe,
     timeout: body.timeout !== undefined ? body.timeout : existing.timeout,
     retries: body.retries !== undefined ? body.retries : existing.retries,
     isActive: body.isActive !== undefined ? body.isActive : existing.isActive,

@@ -3,378 +3,938 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Cliply API Gateway - Admin</title>
+  <title>Cliply API Gateway - Admin Dashboard</title>
+  <meta name="description" content="Dashboard Admin Cliply API Gateway untuk mengelola provider AI, API Keys, dan request logs.">
   <style>
-    @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Inter:wght@400;500;600&display=swap');
+    @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700&family=Fira+Code:wght@400;500&display=swap');
 
     :root {
-      --bg: #030014;
-      --surface: rgba(255, 255, 255, 0.03);
-      --surface-hover: rgba(255, 255, 255, 0.08);
-      --border: rgba(255, 255, 255, 0.08);
-      --border-hover: rgba(139, 92, 246, 0.3);
-      --primary: #8b5cf6;
-      --primary-hover: #a78bfa;
-      --primary-glow: rgba(139, 92, 246, 0.4);
-      --text: #f8fafc;
-      --text-muted: #94a3b8;
-      --success: #10b981;
-      --danger: #ef4444;
-      --warning: #f59e0b;
-      --radius-sm: 8px;
-      --radius-md: 12px;
-      --radius-lg: 16px;
+      --radius: 6px;
+      --background: #09090b;
+      --foreground: #f4f4f5;
+      
+      --card: #121215;
+      --card-hover: #16161a;
+      --popover: #18181b;
+      
+      --primary: #fafafa;
+      --primary-foreground: #09090b;
+      --secondary: #1e1e22;
+      --secondary-foreground: #a1a1aa;
+      --muted: #161619;
+      --muted-foreground: #71717a;
+      
+      --border: #222225;
+      --border-hover: #2e2e33;
+      
+      --text: #f4f4f5;
+      --text-muted: #a1a1aa;
+      
+      /* Soft status color mappings */
+      --success-color: #10b981;
+      --success-border: rgba(16, 185, 129, 0.15);
+      --success-bg: rgba(16, 185, 129, 0.02);
+      
+      --danger-color: #ef4444;
+      --danger-border: rgba(239, 68, 68, 0.15);
+      --danger-bg: rgba(239, 68, 68, 0.02);
+      
+      --warning-color: #f59e0b;
+      --warning-border: rgba(245, 158, 11, 0.15);
+      --warning-bg: rgba(245, 158, 11, 0.02);
+
+      --info-color: #06b6d4;
+      --info-border: rgba(6, 182, 212, 0.15);
+      --info-bg: rgba(6, 182, 212, 0.02);
+
+      --transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
     }
 
     * { margin: 0; padding: 0; box-sizing: border-box; }
+    
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #27272a; border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: #3f3f46; }
+
     body {
-      font-family: 'Inter', sans-serif;
-      background: var(--bg);
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: var(--background);
       background-image: 
-        radial-gradient(circle at 15% 50%, rgba(139, 92, 246, 0.15) 0%, transparent 50%),
-        radial-gradient(circle at 85% 30%, rgba(56, 189, 248, 0.15) 0%, transparent 50%);
-      background-attachment: fixed;
-      color: var(--text);
+        radial-gradient(circle at 50% -20vw, rgba(139, 92, 246, 0.04) 0%, transparent 60%),
+        linear-gradient(to right, rgba(250, 250, 250, 0.015) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(250, 250, 250, 0.015) 1px, transparent 1px);
+      background-size: 100% 100vw, 32px 32px, 32px 32px;
+      background-repeat: no-repeat, repeat, repeat;
+      color: var(--foreground);
       min-height: 100vh;
       line-height: 1.5;
+      overflow-y: scroll;
     }
-    h1, h2, h3, h4, h5, h6 { font-family: 'Outfit', sans-serif; letter-spacing: -0.02em; }
+
+    h1, h2, h3, h4, h5, h6 { 
+      font-weight: 600;
+      color: #ffffff;
+      letter-spacing: -0.01em;
+    }
     
-    .container { max-width: 1050px; margin: 0 auto; padding: 32px 24px; }
+    .container { 
+      max-width: 1100px; 
+      margin: 0 auto; 
+      padding: 40px 24px; 
+    }
     
-    /* Header */
-    .header {
-      display: flex; align-items: center; justify-content: space-between;
-      padding-bottom: 24px; margin-bottom: 32px;
+    /* Top Bar Header */
+    .top-bar {
+      display: flex; 
+      align-items: center; 
+      justify-content: space-between;
+      padding-bottom: 24px; 
+      margin-bottom: 28px;
       border-bottom: 1px solid var(--border);
     }
-    .header-left { display: flex; align-items: center; gap: 16px; }
-    .header-logo {
-      width: 42px; height: 42px; border-radius: var(--radius-md);
-      background: linear-gradient(135deg, var(--primary), #38bdf8);
+    .brand-section { display: flex; align-items: center; gap: 12px; }
+    
+    .brand-logo {
+      width: 32px; height: 32px; border-radius: var(--radius);
+      background: #ffffff;
       display: flex; align-items: center; justify-content: center;
-      font-weight: 700; font-size: 20px; font-family: 'Outfit', sans-serif;
-      box-shadow: 0 0 24px var(--primary-glow);
+      color: #000000;
     }
-    .header h1 { font-size: 24px; font-weight: 600; }
+    .brand-logo svg {
+      width: 18px; height: 18px; fill: currentColor;
+    }
+    .brand-name-group h1 { 
+      font-size: 18px; 
+      font-weight: 700; 
+      line-height: 1.1;
+      color: #ffffff;
+    }
+    .brand-subtitle {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--muted-foreground);
+      font-weight: 500;
+      margin-top: 1px;
+    }
     
-    .badge {
-      background: rgba(16, 185, 129, 0.1); color: var(--success);
-      padding: 6px 16px; border-radius: 24px; font-size: 12px; font-weight: 600;
-      border: 1px solid rgba(16, 185, 129, 0.2);
-    }
-    .badge.error { background: rgba(239, 68, 68, 0.1); color: var(--danger); border-color: rgba(239, 68, 68, 0.2); }
+    .header-actions { display: flex; align-items: center; gap: 12px; }
 
-    /* Auth Section */
-    .auth-section {
-      background: var(--surface); border: 1px solid var(--border);
-      border-radius: var(--radius-lg); padding: 32px; margin-bottom: 40px;
-      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    .badge-status {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: var(--success-bg); color: var(--success-color);
+      padding: 4px 10px; border-radius: 20px; font-size: 11px; font-weight: 600;
+      border: 1px solid var(--success-border);
     }
-    .auth-section label { display: block; font-size: 13px; font-weight: 500; color: var(--text-muted); margin-bottom: 12px; text-transform: uppercase; letter-spacing: 0.05em; }
-    .auth-row { display: flex; gap: 16px; }
+    .badge-status.error { 
+      background: var(--danger-bg); color: var(--danger-color); 
+      border-color: var(--danger-border); 
+    }
+    .badge-status.checking {
+      background: var(--warning-bg); color: var(--warning-color);
+      border-color: var(--warning-border);
+    }
+    .pulse-dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; }
+    .pulse-dot.success { background: var(--success-color); }
+    .pulse-dot.muted { background: var(--muted-foreground); }
+
+    /* Collapsed mini auth block */
+    .connected-pill {
+      display: inline-flex; align-items: center; gap: 8px;
+      background: var(--secondary);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 3px 8px;
+      font-size: 11px;
+      color: #ffffff;
+      font-weight: 500;
+    }
+    .btn-logout {
+      background: transparent;
+      border: none;
+      color: var(--muted-foreground);
+      cursor: pointer;
+      font-size: 11px;
+      font-family: inherit;
+      padding: 0 4px;
+      margin-left: 4px;
+      transition: var(--transition);
+    }
+    .btn-logout:hover { color: var(--danger-color); }
+
+    /* Auth Section (Login Portal) */
+    .auth-section {
+      max-width: 400px;
+      margin: 15vh auto 0;
+      background: var(--card); 
+      border: 1px solid var(--border);
+      border-radius: var(--radius); 
+      padding: 32px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
+      text-align: center;
+      transition: var(--transition);
+      animation: fadeIn 0.4s ease;
+    }
+    .auth-portal-icon {
+      width: 48px; height: 48px; border-radius: var(--radius);
+      background: var(--secondary); border: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: center;
+      margin: 0 auto 20px;
+      color: #ffffff;
+    }
+    .auth-section h2 { font-size: 20px; margin-bottom: 6px; font-weight: 600; }
+    .auth-section p { font-size: 13px; color: var(--muted-foreground); margin-bottom: 24px; }
     
+    .auth-form { text-align: left; }
+    .auth-form label { 
+      display: block; font-size: 10px; font-weight: 700; 
+      color: var(--muted-foreground); margin-bottom: 6px; 
+      text-transform: uppercase; letter-spacing: 0.08em; 
+    }
+    .auth-input-wrapper {
+      position: relative;
+      margin-bottom: 20px;
+    }
+    .auth-input-wrapper input {
+      padding-right: 40px;
+    }
+    .password-toggle {
+      position: absolute; right: 12px; top: 50%; transform: translateY(-50%);
+      background: none; border: none; color: var(--muted-foreground); cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .password-toggle:hover { color: #fff; }
+
     /* Inputs */
     input, select {
-      background: rgba(0, 0, 0, 0.2); border: 1px solid var(--border);
-      border-radius: var(--radius-md); padding: 12px 16px;
-      color: var(--text); font-size: 14px; font-family: inherit;
-      outline: none; transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+      background: #09090b; 
+      border: 1px solid var(--border);
+      border-radius: var(--radius); 
+      padding: 10px 14px;
+      color: #ffffff; font-size: 13px; font-family: inherit;
+      outline: none; transition: var(--transition);
       width: 100%;
     }
     input:focus, select:focus {
-      border-color: var(--primary);
-      box-shadow: 0 0 0 4px rgba(139, 92, 246, 0.15);
-      background: rgba(0, 0, 0, 0.4);
+      border-color: #52525b;
+      background: #09090b;
     }
     
     /* Buttons */
     .btn {
-      padding: 12px 24px; border-radius: var(--radius-md); font-size: 14px; font-weight: 500;
-      font-family: inherit; border: none; cursor: pointer;
-      transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      padding: 10px 16px; border-radius: var(--radius); font-size: 13px; font-weight: 500;
+      font-family: inherit; border: 1px solid transparent; cursor: pointer;
+      transition: var(--transition);
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      user-select: none;
     }
     .btn-primary {
-      background: linear-gradient(135deg, var(--primary), #7c3aed); color: #fff;
-      box-shadow: 0 4px 12px var(--primary-glow); border: 1px solid rgba(255,255,255,0.1);
+      background: #ffffff; color: #000000;
+      font-weight: 600;
     }
     .btn-primary:hover {
-      transform: translateY(-2px); box-shadow: 0 6px 20px var(--primary-glow);
+      background: #e4e4e7;
     }
-    .btn-primary:active { transform: translateY(0); }
+    .btn-secondary {
+      background: #1e1e22; color: #ffffff;
+      border-color: var(--border);
+    }
+    .btn-secondary:hover {
+      background: #27272a;
+      border-color: #3f3f46;
+    }
+    .btn-danger { 
+      background: var(--danger-bg); color: var(--danger-color); 
+      border-color: var(--danger-border); 
+    }
+    .btn-danger:hover { 
+      background: rgba(239, 68, 68, 0.08); border-color: rgba(239, 68, 68, 0.35);
+    }
+    .btn-ghost { background: transparent; color: var(--foreground); border-color: var(--border); }
+    .btn-ghost:hover { background: rgba(255, 255, 255, 0.03); border-color: #3f3f46; }
     
-    .btn-danger { background: rgba(239, 68, 68, 0.1); color: var(--danger); border: 1px solid rgba(239, 68, 68, 0.2); }
-    .btn-danger:hover { background: rgba(239, 68, 68, 0.2); border-color: rgba(239, 68, 68, 0.4); }
-    
-    .btn-ghost { background: transparent; color: var(--text); border: 1px solid var(--border); }
-    .btn-ghost:hover { background: var(--surface-hover); border-color: var(--border-hover); }
-    
-    .btn-success { background: rgba(16, 185, 129, 0.1); color: var(--success); border: 1px solid rgba(16, 185, 129, 0.2); }
-    .btn-success:hover { background: rgba(16, 185, 129, 0.2); border-color: rgba(16, 185, 129, 0.4); }
-    
-    .btn-sm { padding: 8px 16px; font-size: 13px; }
-    
-    /* Sections */
+    .btn-sm { padding: 6px 12px; font-size: 12px; }
+    .btn:active { transform: scale(0.98); }
+
+    /* Tabs Navigation UX */
+    .tabs-navigation {
+      display: flex;
+      gap: 4px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 1px;
+      margin-bottom: 24px;
+      overflow-x: auto;
+    }
+    .tab-btn {
+      background: transparent;
+      border: none;
+      border-bottom: 2px solid transparent;
+      color: var(--muted-foreground);
+      padding: 10px 16px;
+      font-size: 13px;
+      font-weight: 500;
+      font-family: inherit;
+      cursor: pointer;
+      transition: var(--transition);
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      white-space: nowrap;
+    }
+    .tab-btn svg {
+      width: 14px; height: 14px;
+      color: currentColor;
+    }
+    .tab-btn:hover {
+      color: #ffffff;
+      background: rgba(255, 255, 255, 0.02);
+    }
+    .tab-btn.active {
+      color: #ffffff;
+      border-bottom-color: #ffffff;
+      font-weight: 600;
+    }
+
+    /* Stats Grid */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+      margin-bottom: 24px;
+      animation: fadeIn 0.4s ease;
+    }
+    .stat-card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 18px;
+      transition: var(--transition);
+      display: flex; flex-direction: column;
+    }
+    .stat-card:hover {
+      border-color: var(--border-hover);
+    }
+    .stat-label {
+      font-size: 10px; font-weight: 700; color: var(--muted-foreground);
+      text-transform: uppercase; letter-spacing: 0.05em;
+      margin-bottom: 6px;
+    }
+    .stat-value {
+      font-size: 18px; font-weight: 600; color: #ffffff;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .stat-desc {
+      font-size: 11px; color: var(--muted-foreground);
+      margin-top: 2px;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+
+    /* Dashboard Layout & Sections */
+    .tab-content {
+      animation: fadeIn 0.3s ease;
+    }
     .section {
-      background: var(--surface); border: 1px solid var(--border);
-      border-radius: var(--radius-lg); padding: 32px; margin-bottom: 32px;
-      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 24px;
+      margin-bottom: 24px;
     }
-    .section-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
-    .section-header-left { display: flex; align-items: center; gap: 16px; }
-    .section-icon {
-      width: 44px; height: 44px; border-radius: var(--radius-md);
-      display: flex; align-items: center; justify-content: center; font-size: 20px;
+    .section-header { 
+      display: flex; justify-content: space-between; align-items: center; 
+      margin-bottom: 4px; 
     }
-    .section h2 { font-size: 20px; font-weight: 600; }
-    .section-desc { font-size: 14px; color: var(--text-muted); margin-bottom: 24px; }
+    .section-title-group { display: flex; align-items: center; gap: 8px; }
+    .section-title-group svg { color: var(--muted-foreground); }
+    .section h2 { font-size: 16px; font-weight: 600; color: #ffffff; }
+    .section-desc { font-size: 12px; color: var(--muted-foreground); margin-bottom: 20px; }
     
-    /* Provider Cards */
-    .provider-card {
-      background: rgba(0, 0, 0, 0.3); border: 1px solid var(--border);
-      border-radius: var(--radius-md); padding: 24px; margin-bottom: 16px;
-      transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-      position: relative; overflow: hidden;
+    /* Provider Cards Layout */
+    .provider-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
     }
-    .provider-card::before {
-      content: ''; position: absolute; top: 0; left: 0; width: 4px; height: 100%;
-      background: var(--border); transition: all 0.3s ease;
+    .provider-list-container {
+      display: flex; flex-direction: column; gap: 12px;
+    }
+    .provider-group-title {
+      font-size: 11px; font-weight: 700; color: var(--muted-foreground);
+      text-transform: uppercase; letter-spacing: 0.05em;
+      margin: 12px 0 4px;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .provider-group-title::after {
+      content: ''; flex: 1; height: 1px; background: var(--border);
+    }
+    .provider-card {
+      background: #09090b; border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 16px;
+      transition: var(--transition);
+      position: relative;
     }
     .provider-card:hover {
-      background: rgba(255, 255, 255, 0.02); border-color: var(--border-hover);
-      transform: translateY(-2px);
-      box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+      border-color: var(--border-hover);
     }
-    .provider-card.active-provider::before { background: var(--success); box-shadow: 0 0 12px rgba(16, 185, 129, 0.4); }
     .provider-card.active-provider {
-      border-color: rgba(16, 185, 129, 0.3); background: rgba(16, 185, 129, 0.05);
+      border-color: rgba(255, 255, 255, 0.15);
+      background: rgba(255, 255, 255, 0.01);
     }
-    .provider-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
-    .provider-name { font-size: 18px; font-weight: 600; font-family: 'Outfit', sans-serif; display: flex; align-items: center; gap: 12px; }
     
-    .provider-meta { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 24px; }
-    .meta-item {
-      background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.1);
-      border-radius: 20px; padding: 4px 12px; font-size: 12px; font-weight: 500; color: var(--text-muted);
+    .provider-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+    .provider-identity { display: flex; align-items: center; gap: 10px; }
+    .provider-logo-container {
+      width: 28px; height: 28px; display: flex; align-items: center; justify-content: center;
+      background: var(--secondary); border-radius: var(--radius);
+      border: 1px solid var(--border);
+    }
+    .provider-logo-container svg { width: 14px; height: 14px; }
+    .provider-title-wrap { display: flex; flex-direction: column; }
+    .provider-card-name { font-size: 14px; font-weight: 600; color: #ffffff; display: flex; align-items: center; gap: 6px; }
+    
+    .provider-meta { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+    .meta-badge {
+      background: var(--secondary); border: 1px solid var(--border);
+      border-radius: 4px; padding: 2px 6px; font-size: 11px; color: var(--muted-foreground);
     }
     .provider-actions {
-      display: flex; gap: 12px; border-top: 1px solid var(--border); padding-top: 16px;
+      display: flex; gap: 6px; border-top: 1px solid var(--border); padding-top: 10px;
     }
     
-    /* Badges */
-    .use-badge { font-size: 11px; font-weight: 600; padding: 4px 10px; border-radius: 20px; text-transform: uppercase; letter-spacing: 0.05em; }
-    .use-badge.both { background: rgba(139, 92, 246, 0.15); color: #c4b5fd; border: 1px solid rgba(139, 92, 246, 0.3); }
-    .use-badge.chat { background: rgba(56, 189, 248, 0.15); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.3); }
-    .use-badge.transcription { background: rgba(244, 63, 94, 0.15); color: #fda4af; border: 1px solid rgba(244, 63, 94, 0.3); }
+    .use-pill { font-size: 9px; font-weight: 700; padding: 1px 6px; border-radius: 4px; letter-spacing: 0.05em; text-transform: uppercase; }
+    .use-pill.both { background: var(--secondary); color: #ffffff; border: 1px solid var(--border); }
+    .use-pill.chat { background: var(--info-bg); color: var(--info-color); border: 1px solid var(--info-border); }
+    .use-pill.transcription { background: var(--warning-bg); color: var(--warning-color); border: 1px solid var(--warning-border); }
 
-    .status-active { background: rgba(16, 185, 129, 0.15); color: var(--success); padding: 4px 10px; border-radius: 12px; font-size: 11px; font-weight: 600; }
-    .status-expired { background: rgba(239, 68, 68, 0.15); color: var(--danger); padding: 4px 10px; border-radius: 12px; font-size: 11px; font-weight: 600; }
-    .status-disabled { background: rgba(245, 158, 11, 0.15); color: var(--warning); padding: 4px 10px; border-radius: 12px; font-size: 11px; font-weight: 600; }
-
-    /* Tables */
-    .table-wrap {
-      background: rgba(0, 0, 0, 0.2); border: 1px solid var(--border);
-      border-radius: var(--radius-md); overflow: hidden;
+    .status-badge-inline { 
+      display: inline-flex; align-items: center; gap: 4px;
+      font-size: 10px; font-weight: 600;
     }
-    table { width: 100%; border-collapse: collapse; }
+    .pulse-dot.success { background: var(--success-color); }
+    .pulse-dot.muted { background: var(--muted-foreground); }
+
+    /* Tables (Clean Achromatic Grid) */
+    .table-container {
+      background: #09090b; border: 1px solid var(--border);
+      border-radius: var(--radius); overflow-x: auto;
+    }
+    table { width: 100%; border-collapse: collapse; border-spacing: 0; }
     th {
-      text-align: left; padding: 16px 24px; font-size: 12px; font-weight: 600;
-      color: var(--text-muted); border-bottom: 1px solid var(--border);
-      background: rgba(255, 255, 255, 0.02); text-transform: uppercase; letter-spacing: 0.05em;
+      text-align: left; padding: 12px 16px; font-size: 10px; font-weight: 700;
+      color: var(--muted-foreground); border-bottom: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.01); text-transform: uppercase; letter-spacing: 0.05em;
     }
-    td { padding: 16px 24px; font-size: 14px; border-bottom: 1px solid rgba(255, 255, 255, 0.05); }
+    td { padding: 12px 16px; font-size: 13px; border-bottom: 1px solid var(--border); vertical-align: middle; }
     tr:last-child td { border-bottom: none; }
-    tr:hover td { background: rgba(255, 255, 255, 0.02); }
+    tr:hover td { background: rgba(255, 255, 255, 0.01); }
     
-    .key-name { font-weight: 600; color: #fff; }
-    .key-id { font-family: 'SF Mono', 'Fira Code', monospace; font-size: 12px; color: var(--text-muted); margin-top: 4px; }
-    .key-usage { font-family: 'SF Mono', 'Fira Code', monospace; color: var(--text-muted); font-size: 13px; }
-    .key-date { font-size: 13px; color: var(--text-muted); }
-    .actions { display: flex; gap: 8px; }
-    
-    .status-2xx { color: var(--success); font-weight: 600; }
-    .status-4xx { color: var(--danger); font-weight: 600; }
-    .status-5xx { color: var(--danger); font-weight: 700; }
-    .status-other { color: var(--warning); font-weight: 600; }
+    .key-name-cell { font-weight: 600; color: #ffffff; display: flex; flex-direction: column; }
+    .key-id-sub { font-family: 'Fira Code', monospace; font-size: 10.5px; color: var(--muted-foreground); margin-top: 1px; }
+    .key-usage-value { font-family: 'Fira Code', monospace; color: #ffffff; }
+    .date-val { font-size: 12px; color: var(--muted-foreground); }
 
-    .method-badge {
-      font-size: 11px; font-weight: 700; font-family: 'SF Mono', 'Fira Code', monospace;
-      padding: 4px 8px; border-radius: 6px; letter-spacing: 0.05em;
+    .key-status-pill {
+      display: inline-flex; align-items: center; padding: 2px 6px; border-radius: 4px; font-size: 10.5px; font-weight: 600;
     }
-    .method-get { background: rgba(16, 185, 129, 0.15); color: var(--success); }
-    .method-post { background: rgba(56, 189, 248, 0.15); color: #38bdf8; }
+    .key-status-pill.active { background: var(--success-bg); color: var(--success-color); border: 1px solid var(--success-border); }
+    .key-status-pill.expired { background: var(--danger-bg); color: var(--danger-color); border: 1px solid var(--danger-border); }
+    .key-status-pill.disabled { background: var(--warning-bg); color: var(--warning-color); border: 1px solid var(--warning-border); }
 
-    /* Modals */
+    /* Live Terminal Console (Achromatic Dark) */
+    .terminal-section {
+      background: #000000;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+    .terminal-header {
+      background: #09090b;
+      border-bottom: 1px solid var(--border);
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .terminal-left-group { display: flex; align-items: center; gap: 8px; }
+    
+    .terminal-title {
+      font-family: 'Fira Code', monospace; font-size: 11px; color: var(--muted-foreground);
+      display: flex; align-items: center; gap: 6px;
+    }
+    .terminal-status-indicator {
+      display: inline-flex; align-items: center; gap: 4px;
+      background: var(--success-bg); color: var(--success-color);
+      padding: 1px 8px; border-radius: 20px; font-size: 9.5px; font-weight: 600;
+      border: 1px solid var(--success-border);
+    }
+    .terminal-status-indicator.paused {
+      background: var(--warning-bg); color: var(--warning-color);
+      border-color: var(--warning-border);
+    }
+    
+    .terminal-controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .terminal-search-bar {
+      display: flex; align-items: center; gap: 6px;
+    }
+    .terminal-search-bar input {
+      background: #000000;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 4px 8px;
+      font-size: 11.5px;
+      color: #fff;
+      width: 130px;
+      height: 26px;
+    }
+    .terminal-search-bar input:focus {
+      border-color: #52525b;
+      width: 180px;
+    }
+    .terminal-search-bar select {
+      background: #000000;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 0 6px;
+      font-size: 11px;
+      color: var(--muted-foreground);
+      width: 90px;
+      height: 26px;
+    }
+    
+    .terminal-body {
+      padding: 12px;
+      max-height: 400px;
+      min-height: 200px;
+      overflow-y: auto;
+      font-family: 'Fira Code', monospace;
+      font-size: 11.5px;
+      background: #000000;
+    }
+    
+    .terminal-prompt {
+      color: var(--muted-foreground);
+      margin-bottom: 8px;
+      font-size: 11px;
+    }
+    
+    .terminal-table {
+      width: 100%; border-collapse: collapse;
+    }
+    .terminal-table th {
+      background: transparent;
+      padding: 6px 8px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+      color: var(--muted-foreground);
+      font-size: 10.5px;
+      text-transform: none;
+      letter-spacing: 0;
+    }
+    .terminal-table td {
+      padding: 5px 8px;
+      border-bottom: none;
+      font-size: 11px;
+      color: #d1d5db;
+    }
+    .terminal-table tr:hover td {
+      background: rgba(255, 255, 255, 0.02);
+    }
+    
+    .method-badge {
+      font-size: 9px; font-weight: 700;
+      padding: 1px 4px; border-radius: 3px;
+    }
+    .method-get { background: var(--success-bg); color: var(--success-color); }
+    .method-post { background: var(--info-bg); color: var(--info-color); }
+    .method-delete { background: var(--danger-bg); color: var(--danger-color); }
+
+    .status-2xx { color: var(--success-color); }
+    .status-4xx { color: var(--warning-color); }
+    .status-5xx { color: var(--danger-color); }
+    .status-other { color: var(--muted-foreground); }
+
+    .terminal-empty {
+      text-align: center;
+      padding: 32px 0;
+      color: var(--muted-foreground);
+    }
+    
+    /* Modals (Overlay Glass style) */
     .modal-overlay {
-      display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.6);
-      backdrop-filter: blur(8px); z-index: 100; align-items: center; justify-content: center;
-      opacity: 0; transition: opacity 0.3s ease;
+      display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.8);
+      backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+      z-index: 100; align-items: center; justify-content: center;
+      opacity: 0; transition: opacity 0.2s ease;
+      padding: 16px;
     }
     .modal-overlay.active { display: flex; opacity: 1; }
     .modal {
-      background: var(--bg); border: 1px solid var(--border);
-      border-radius: var(--radius-lg); padding: 32px; width: 600px; max-width: 90vw;
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 28px; width: 500px; max-width: 100%;
       max-height: 90vh; overflow-y: auto;
-      box-shadow: 0 24px 64px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.1);
-      transform: scale(0.95) translateY(10px); transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+      box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+      transform: scale(0.97); transition: var(--transition);
     }
-    .modal-overlay.active .modal { transform: scale(1) translateY(0); }
-    .modal h3 { font-size: 24px; margin-bottom: 24px; }
+    .modal-overlay.active .modal { transform: scale(1); }
+    .modal h3 { font-size: 16px; margin-bottom: 18px; font-weight: 600; color: #fff; }
     
-    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
-    .form-group { margin-bottom: 16px; }
-    .form-group label { display: block; font-size: 12px; font-weight: 600; color: var(--text-muted); margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.05em; }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+    .form-group { margin-bottom: 14px; }
+    .form-group label { 
+      display: block; font-size: 10px; font-weight: 700; 
+      color: var(--muted-foreground); margin-bottom: 6px; 
+      text-transform: uppercase; letter-spacing: 0.05em; 
+    }
+    .checkbox-group {
+      margin-top: 6px;
+    }
+    .checkbox-group label {
+      display: inline-flex; align-items: center; gap: 8px;
+      font-size: 13px; color: var(--foreground); font-weight: 500;
+      text-transform: none; letter-spacing: 0; cursor: pointer;
+    }
+    .checkbox-group input[type="checkbox"] {
+      width: 16px; height: 16px; accent-color: #ffffff;
+      cursor: pointer;
+    }
     
     .modal-actions {
-      display: flex; gap: 12px; justify-content: flex-end; margin-top: 32px;
-      padding-top: 24px; border-top: 1px solid var(--border);
+      display: flex; gap: 10px; justify-content: flex-end; margin-top: 28px;
+      padding-top: 18px; border-top: 1px solid var(--border);
     }
     
-    /* New Key Result */
+    /* New Key Result Block */
     .new-key-result {
-      background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.2); border-radius: var(--radius-md);
-      padding: 20px; margin-top: 20px; display: none;
+      background: var(--success-bg); border: 1px solid var(--success-border); 
+      border-radius: var(--radius); padding: 16px; margin-top: 16px; display: none;
     }
-    .new-key-result.active { display: block; animation: slideIn 0.3s ease; }
-    .new-key-result .label { font-size: 12px; color: var(--success); font-weight: 700; margin-bottom: 12px; text-transform: uppercase; letter-spacing: 0.05em; }
+    .new-key-result.active { display: block; animation: fadeIn 0.2s ease; }
+    .new-key-result .label { font-size: 10px; color: var(--success-color); font-weight: 700; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.05em; }
+    .new-key-box {
+      display: flex; gap: 8px; margin-bottom: 10px;
+    }
     .new-key-result .key-value {
-      font-family: 'SF Mono', 'Fira Code', monospace; font-size: 14px; background: rgba(0,0,0,0.4);
-      padding: 16px; border-radius: var(--radius-sm); word-break: break-all; user-select: all;
-      border: 1px solid rgba(255,255,255,0.1); color: #fff;
+      font-family: 'Fira Code', monospace; font-size: 12.5px; background: #000000;
+      padding: 10px 12px; border-radius: var(--radius); word-break: break-all;
+      border: 1px solid var(--border); color: #ffffff; flex: 1;
+      display: flex; align-items: center;
     }
-    .new-key-result .warning { font-size: 12px; color: var(--warning); margin-top: 12px; display: flex; align-items: center; gap: 8px; }
+    .new-key-result .warning { 
+      font-size: 11px; color: var(--warning-color); 
+      display: flex; align-items: center; gap: 6px; 
+    }
 
-    /* Test Result */
+    /* Connectivity Test Result */
     .test-result {
-      margin-top: 16px; padding: 16px; border-radius: var(--radius-sm); font-size: 13px;
+      margin-top: 14px; padding: 10px 14px; border-radius: var(--radius); font-size: 12px;
       display: none; font-weight: 500;
     }
-    .test-result.active { display: block; animation: slideIn 0.3s ease; }
-    .test-result.success { background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.2); color: var(--success); }
-    .test-result.error { background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.2); color: var(--danger); }
+    .test-result.active { display: block; animation: fadeIn 0.2s ease; }
+    .test-result.success { background: var(--success-bg); border: 1px solid var(--success-border); color: var(--success-color); }
+    .test-result.error { background: var(--danger-bg); border: 1px solid var(--danger-border); color: var(--danger-color); }
 
-    /* Toasts */
+    /* Toast Notification Banner */
+    .toast-container {
+      position: fixed; bottom: 24px; right: 24px;
+      display: flex; flex-direction: column; gap: 8px;
+      z-index: 200;
+      max-width: 320px;
+    }
     .toast {
-      position: fixed; bottom: 32px; right: 32px; background: var(--bg);
-      border: 1px solid var(--border); border-radius: var(--radius-md);
-      padding: 16px 24px; font-size: 14px; font-weight: 500; z-index: 200;
-      transform: translateY(100px); opacity: 0;
-      transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
-      box-shadow: 0 12px 32px rgba(0,0,0,0.5); display: flex; align-items: center; gap: 12px;
+      background: var(--card);
+      border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 12px 16px; font-size: 12.5px; font-weight: 500;
+      transform: translateY(10px); opacity: 0;
+      transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+      box-shadow: 0 4px 15px rgba(0, 0, 0, 0.4);
+      display: flex; align-items: center; gap: 10px;
+      border-left: 3px solid var(--muted-foreground);
     }
     .toast.active { transform: translateY(0); opacity: 1; }
-    .toast.success { border-left: 4px solid var(--success); }
-    .toast.error { border-left: 4px solid var(--danger); }
-    
-    /* Status dots */
-    .live-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--success); animation: pulse 2s infinite; }
-    @keyframes pulse { 0%, 100% { opacity: 1; box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.4); } 50% { opacity: 0.5; box-shadow: 0 0 0 6px rgba(16, 185, 129, 0); } }
-    
-    .empty { text-align: center; padding: 64px 20px; color: var(--text-muted); }
-    .empty-icon { font-size: 48px; margin-bottom: 16px; opacity: 0.3; }
-    .empty p { font-size: 15px; }
+    .toast.success { border-left-color: var(--success-color); }
+    .toast.error { border-left-color: var(--danger-color); }
+    .toast.warning { border-left-color: var(--warning-color); }
+    .toast.info { border-left-color: var(--info-color); }
+    .toast-icon { display: flex; align-items: center; justify-content: center; }
 
-    @keyframes slideIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
-    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
-    #mainContent { animation: fadeIn 0.4s ease; }
+    .empty-state { text-align: center; padding: 36px 12px; color: var(--muted-foreground); }
+    .empty-icon { font-size: 28px; margin-bottom: 8px; opacity: 0.3; }
+    .empty-state p { font-size: 13px; }
+    .empty-hint { font-size: 11px; margin-top: 2px; opacity: 0.8; }
+
+    /* Animations */
+    @keyframes fadeIn { from { opacity: 0; transform: scale(0.99); } to { opacity: 1; transform: scale(1); } }
+
+    /* Hide Content Helper */
+    .hidden { display: none !important; }
+
+    @media (max-width: 768px) {
+      .provider-grid { grid-template-columns: 1fr; }
+      .stats-grid { grid-template-columns: repeat(2, 1fr); }
+      .container { padding: 24px 16px; }
+    }
+    @media (max-width: 480px) {
+      .stats-grid { grid-template-columns: 1fr; }
+      .form-grid { grid-template-columns: 1fr; gap: 0; }
+      .top-bar { flex-direction: column; align-items: flex-start; gap: 12px; }
+      .header-actions { width: 100%; justify-content: space-between; }
+    }
   </style>
 </head>
 <body>
   <div class="container">
-    <div class="header">
-      <div class="header-left">
-        <div class="header-logo">C</div>
-        <h1>Cliply API Gateway</h1>
+    <!-- Header -->
+    <div class="top-bar">
+      <div class="brand-section">
+        <div class="brand-logo">
+          <!-- Minimalist cliply white shield/box logo -->
+          <svg viewBox="0 0 24 24">
+            <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" />
+          </svg>
+        </div>
+        <div class="brand-name-group">
+          <h1>Cliply Gateway</h1>
+          <div class="brand-subtitle">AI Proxy & Management Portal</div>
+        </div>
       </div>
-      <span class="badge" id="statusBadge">Checking...</span>
+      
+      <div class="header-actions">
+        <span class="badge-status checking" id="statusBadge">
+          <span class="pulse-dot muted" id="statusDot"></span>
+          <span id="statusText">Checking...</span>
+        </span>
+        <div id="miniAuthBlock" class="hidden">
+          <div class="connected-pill">
+            <span>Admin</span>
+            <button class="btn-logout" onclick="disconnect()">Disconnect</button>
+          </div>
+        </div>
+      </div>
     </div>
 
-    <div class="auth-section">
-      <label>Admin API Key</label>
-      <div class="auth-row">
-        <input type="password" id="adminKey" placeholder="Masukkan admin key..." />
-        <button class="btn btn-primary" onclick="authenticate()">Connect</button>
+    <!-- Login Section -->
+    <div class="auth-section" id="authSection">
+      <div class="auth-portal-icon">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+          <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+        </svg>
+      </div>
+      <h2>Akses Gateway Admin</h2>
+      <p>Masukkan admin API key gerbang Cliply untuk memulai.</p>
+      
+      <div class="auth-form">
+        <label for="adminKey">Admin API Key</label>
+        <div class="auth-input-wrapper">
+          <input type="password" id="adminKey" placeholder="Masukkan admin key..." onkeydown="if(event.key==='Enter') authenticate()" />
+          <button class="password-toggle" onclick="togglePasswordVisibility('adminKey')" type="button">
+            <svg id="eyeIcon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+              <circle cx="12" cy="12" r="3"/>
+            </svg>
+          </button>
+        </div>
+        <button class="btn btn-primary" onclick="authenticate()" style="width: 100%;">Hubungkan</button>
       </div>
     </div>
 
-    <div id="mainContent" style="display:none">
-      <!-- Providers Section -->
-      <div class="section">
-        <div class="section-header">
-          <div class="section-header-left">
-            <div class="section-icon" style="background:#7c3aed15;color:#a78bfa">&#9881;</div>
-            <div>
-              <h2>AI Providers</h2>
+    <!-- Main Workspace Dashboard (Hidden by default) -->
+    <div id="mainContent" class="hidden">
+      
+      <!-- Tabbed Navigation Bar -->
+      <div class="tabs-navigation">
+        <button class="tab-btn active" id="tabBtn-overview" onclick="switchTab('overview')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/></svg>
+          Overview
+        </button>
+        <button class="tab-btn" id="tabBtn-providers" onclick="switchTab('providers')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+          AI Providers
+        </button>
+        <button class="tab-btn" id="tabBtn-keys" onclick="switchTab('keys')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          API Keys
+        </button>
+      </div>
+
+      <!-- Tab: Overview -->
+      <div class="tab-content" id="tabContent-overview">
+        <!-- Stats Grid -->
+        <div class="stats-grid">
+          <div class="stat-card">
+            <span class="stat-label">Status Gateway</span>
+            <div class="stat-value" style="display:flex;align-items:center;gap:6px;">
+              <span class="pulse-dot success"></span> Online
+            </div>
+            <span class="stat-desc" id="statEnvText">VPS Node.js</span>
+          </div>
+          
+          <div class="stat-card">
+            <span class="stat-label">Provider Chat</span>
+            <div class="stat-value" id="statChatProvider">None</div>
+            <span class="stat-desc" id="statChatModel">-</span>
+          </div>
+          
+          <div class="stat-card">
+            <span class="stat-label">Active Transcription</span>
+            <div class="stat-value" id="statTranscribeProvider">None</div>
+            <span class="stat-desc" id="statTranscribeModel">-</span>
+          </div>
+          
+          <div class="stat-card">
+            <span class="stat-label">API Keys Aktif</span>
+            <div class="stat-value" id="statActiveKeys">0</div>
+            <span class="stat-desc">Terdaftar</span>
+          </div>
+        </div>
+
+        <!-- Overview Quick Panel -->
+        <div class="section" style="margin-bottom: 24px;">
+          <div class="section-header">
+            <div class="section-title-group">
+              <h2>Gateway Status</h2>
             </div>
           </div>
-          <button class="btn btn-primary" onclick="openProviderModal()">+ Tambah Provider</button>
+          <p class="section-desc" style="margin-bottom: 0;">Cliply API Gateway berfungsi normal. Client Cliply Desktop dapat terhubung dan menggunakan endpoint proxy AI secara *real-time*. Silakan gunakan tab di atas untuk mengkonfigurasi provider AI atau membuat API key.</p>
         </div>
-        <p class="section-desc">Konfigurasi AI provider yang digunakan gateway. Hanya satu provider aktif dalam satu waktu.</p>
-        <div id="providersListChat">
-          <div style="font-size: 13px; font-weight: 600; color: #a3a3a3; margin: 16px 0 10px; text-transform: uppercase; letter-spacing: 0.05em;">Chat / LLM (Highlight)</div>
-          <div class="empty">
-            <div class="empty-icon">&#9881;</div>
-            <p>Memuat provider chat...</p>
+
+        <!-- Live Terminal Logs (Moved to Overview tab) -->
+        <div class="terminal-section">
+          <div class="terminal-header">
+            <div class="terminal-left-group">
+              <div class="terminal-title">
+                <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/>
+                </svg>
+                <span>live_monitor.log</span>
+              </div>
+              <span class="terminal-status-indicator" id="logListenStatus">
+                <span class="pulse-dot success" id="logListenDot" style="width:5px; height:5px;"></span>
+                <span id="logListenText">Listening</span>
+              </span>
+            </div>
+            
+            <div class="terminal-controls">
+              <div class="terminal-search-bar">
+                <input type="text" id="logSearchPath" placeholder="Cari path..." oninput="filterLogs()" />
+                <select id="logSearchStatus" onchange="filterLogs()">
+                  <option value="all">Semua Status</option>
+                  <option value="2xx">Status 2xx</option>
+                  <option value="4xx">Status 4xx</option>
+                  <option value="5xx">Status 5xx</option>
+                </select>
+              </div>
+              <button class="btn btn-ghost btn-sm" id="logsPauseBtn" onclick="toggleLogsPause()" style="height: 26px; padding: 2px 8px; font-size:11px;">
+                Pause Refresh
+              </button>
+              <button class="btn btn-danger btn-sm" onclick="clearLocalLogsDisplay()" style="height: 26px; padding: 2px 8px; font-size:11px;">
+                Clear
+              </button>
+            </div>
           </div>
-        </div>
-        <div id="providersListTranscribe">
-          <div style="font-size: 13px; font-weight: 600; color: #a3a3a3; margin: 24px 0 10px; text-transform: uppercase; letter-spacing: 0.05em;">Transcription (Whisper)</div>
-          <div class="empty">
-            <div class="empty-icon">&#128372;</div>
-            <p>Memuat provider transcribe...</p>
+          
+          <div class="terminal-body" id="terminalBody">
+            <div class="terminal-prompt">azureuser@cliply-gateway:~$ tail -f /var/log/requests.log</div>
+            <table class="terminal-table">
+              <thead>
+                <tr>
+                  <th style="width: 80px;">Waktu</th>
+                  <th style="width: 150px;">API Key</th>
+                  <th>Request & Model</th>
+                  <th style="width: 70px;">Status</th>
+                  <th style="width: 80px; text-align: right;">Durasi</th>
+                </tr>
+              </thead>
+              <tbody id="logsTableBody">
+                <tr>
+                  <td colspan="5" class="terminal-empty">
+                    <span>Menunggu request masuk...</span>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
           </div>
         </div>
       </div>
 
-      <!-- API Keys Section -->
-      <div class="section">
-        <div class="section-header">
-          <div class="section-header-left">
-            <div class="section-icon" style="background:#22c55e15;color:#22c55e">&#128273;</div>
-            <h2>API Keys</h2>
+      <!-- Tab: AI Providers -->
+      <div class="tab-content hidden" id="tabContent-providers">
+        <div class="section">
+          <div class="section-header">
+            <div class="section-title-group">
+              <h2>AI Providers Configuration</h2>
+            </div>
+            <button class="btn btn-primary btn-sm" onclick="openProviderModal()">+ Tambah Provider</button>
           </div>
-          <button class="btn btn-primary" onclick="openCreateModal()">+ Buat Key Baru</button>
-        </div>
-        <p class="section-desc">Kelola API key untuk mengakses gateway. Setiap key memiliki rate limit dan masa berlaku.</p>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Nama</th>
-                <th>Status</th>
-                <th>Usage</th>
-                <th>Dibuat</th>
-                <th>Kadaluarsa</th>
-                <th>Aksi</th>
-              </tr>
-            </thead>
-            <tbody id="keysTableBody">
-              <tr><td colspan="6" class="empty">
-                <div class="empty-icon">&#128273;</div>
-                <p>Memuat keys...</p>
-              </td></tr>
-            </tbody>
-          </table>
+          <p class="section-desc">Atur endpoint AI eksternal untuk high-light viral chat & transkripsi Whisper audio.</p>
+          
+          <div class="provider-list-container">
+            <div class="provider-group-title">Chat & LLM Engine</div>
+            <div class="provider-grid" id="providersListChat">
+              <div class="empty-state">
+                <p>Memuat list provider chat...</p>
+              </div>
+            </div>
+            
+            <div class="provider-group-title" style="margin-top: 24px;">Audio Transcription (Whisper)</div>
+            <div class="provider-grid" id="providersListTranscribe">
+              <div class="empty-state">
+                <p>Memuat list provider transcribe...</p>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
 
+      <!-- Tab: API Keys -->
+      <div class="tab-content hidden" id="tabContent-keys">
+        <div class="section">
+          <div class="section-header">
+            <div class="section-title-group">
+              <h2>Gateway Client Access Keys</h2>
+            </div>
+            <button class="btn btn-primary btn-sm" onclick="openCreateModal()">+ Buat API Key</button>
+          </div>
+          <p class="section-desc">Kelola kunci otorisasi untuk client aplikasi Cliply Desktop.</p>
+          
+          <div class="table-container">
+            <table>
+              <thead>
+                <tr>
+                  <th>Nama Client</th>
+                  <th>Status</th>
+                  <th>Total Req</th>
+                  <th>Kadaluarsa</th>
+                  <th style="text-align: right;">Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="keysTableBody">
+                <tr>
+                  <td colspan="5" class="empty-state">
+                    <p>Memuat daftar keys...</p>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
 
-    </div>
-  </div>
+    </div> <!-- End mainContent -->
+  </div> <!-- End container -->
 
   <!-- Provider Modal -->
   <div class="modal-overlay" id="providerModal">
     <div class="modal">
       <h3 id="providerModalTitle">Tambah Provider</h3>
       <input type="hidden" id="providerEditId" />
+      
       <div class="form-group">
-        <label>Nama</label>
-        <input type="text" id="providerName" placeholder="My OpenAI" />
+        <label for="providerName">Nama Profile Provider</label>
+        <input type="text" id="providerName" placeholder="Contoh: My OpenAI" />
       </div>
+      
       <div class="form-grid">
         <div class="form-group">
-          <label>Provider Type</label>
+          <label for="providerType">Tipe Provider</label>
           <select id="providerType">
             <option value="openai">OpenAI</option>
             <option value="anthropic">Anthropic</option>
@@ -385,58 +945,72 @@
           </select>
         </div>
         <div class="form-group">
-          <label>Use For</label>
+          <label for="providerUseFor">Digunakan Untuk</label>
           <select id="providerUseFor">
-            <option value="both">Both (Chat & Transcription)</option>
-            <option value="chat">Chat Only (LLM)</option>
-            <option value="transcription">Transcription Only (Whisper)</option>
+            <option value="both">Chat & Transkripsi</option>
+            <option value="chat">Chat / LLM (Highlight)</option>
+            <option value="transcription">Transkripsi (Whisper)</option>
           </select>
         </div>
       </div>
+      
       <div class="form-group">
-        <label>API Key</label>
+        <label for="providerApiKey">API Key</label>
         <input type="password" id="providerApiKey" placeholder="sk-..." />
       </div>
+      
       <div class="form-group">
-        <label>Model Name</label>
+        <label for="providerModel">Model Name</label>
         <input type="text" id="providerModel" placeholder="gpt-4o-mini" />
       </div>
+      
       <div class="form-group" id="baseUrlGroup">
-        <label>Base URL (opsional untuk OpenAI)</label>
-        <input type="text" id="providerBaseUrl" placeholder="https://api.openai.com" />
+        <label for="providerBaseUrl">Base URL (Opsional untuk OpenAI)</label>
+        <input type="text" id="providerBaseUrl" placeholder="https://api.openai.com/v1" />
       </div>
+      
       <div class="form-grid">
         <div class="form-group">
-          <label>Temperature</label>
+          <label for="providerTemp">Temperature</label>
           <input type="number" id="providerTemp" value="0.7" min="0" max="2" step="0.1" />
         </div>
         <div class="form-group">
-          <label>Max Tokens</label>
+          <label for="providerMaxTokens">Max Tokens</label>
           <input type="number" id="providerMaxTokens" value="4096" min="1" max="128000" />
         </div>
       </div>
+      
       <div class="form-grid">
         <div class="form-group">
-          <label>Timeout (detik)</label>
+          <label for="providerTimeout">Timeout (Detik)</label>
           <input type="number" id="providerTimeout" value="30" min="5" max="300" />
         </div>
         <div class="form-group">
-          <label>Retries</label>
+          <label for="providerRetries">Retries</label>
           <input type="number" id="providerRetries" value="2" min="0" max="10" />
         </div>
       </div>
-      <div class="form-group">
-        <label style="display:flex;align-items:center;gap:8px;cursor:pointer">
-          <input type="checkbox" id="providerStream" checked />
-          Enable Streaming
-        </label>
+      
+      <div class="form-grid" style="grid-template-columns: 1fr 1fr; gap: 16px;">
+        <div class="form-group checkbox-group">
+          <label>
+            <input type="checkbox" id="providerStream" checked />
+            Enable Chat Streaming (SSE)
+          </label>
+        </div>
+        <div class="form-group checkbox-group">
+          <label>
+            <input type="checkbox" id="providerStreamTranscribe" checked />
+            Enable Transcribe Streaming (SSE)
+          </label>
+        </div>
       </div>
 
       <div class="test-result" id="testResult"></div>
 
       <div class="modal-actions">
         <button class="btn btn-ghost" onclick="closeProviderModal()">Batal</button>
-        <button class="btn btn-success" id="testBtn" onclick="testProvider()">Test Connection</button>
+        <button class="btn btn-secondary" id="testBtn" onclick="testProvider()">Test Koneksi</button>
         <button class="btn btn-primary" id="saveProviderBtn" onclick="saveProvider()">Simpan</button>
       </div>
     </div>
@@ -446,12 +1020,14 @@
   <div class="modal-overlay" id="createModal">
     <div class="modal">
       <h3>Buat API Key Baru</h3>
+      
       <div class="form-group">
-        <label>Nama Key</label>
-        <input type="text" id="newKeyName" placeholder="Contoh: Cliply Desktop" />
+        <label for="newKeyName">Nama Client</label>
+        <input type="text" id="newKeyName" placeholder="Contoh: Cliply Desktop App" />
       </div>
+      
       <div class="form-group">
-        <label>Masa Berlaku</label>
+        <label for="newKeyExpiry">Masa Berlaku</label>
         <select id="newKeyExpiry">
           <option value="7d">7 Hari</option>
           <option value="30d" selected>30 Hari</option>
@@ -460,21 +1036,35 @@
           <option value="never">Selamanya</option>
         </select>
       </div>
+      
       <div class="form-grid">
         <div class="form-group">
-          <label>Rate Limit (req/menit)</label>
+          <label for="newKeyRateLimit">Rate Limit (Req/Menit)</label>
           <input type="number" id="newKeyRateLimit" value="60" min="1" max="10000" />
         </div>
         <div class="form-group">
-          <label>Daily Limit (req/hari)</label>
+          <label for="newKeyDailyLimit">Quota Harian (Req/Hari)</label>
           <input type="number" id="newKeyDailyLimit" value="10000" min="1" max="1000000" />
         </div>
       </div>
+      
       <div class="new-key-result" id="newKeyResult">
-        <div class="label">API Key Baru (copy sekarang!)</div>
-        <div class="key-value" id="newKeyValue"></div>
-        <div class="warning">&#9888; Key ini hanya ditampilkan sekali. Simpan sekarang!</div>
+        <div class="label">API Key Baru Dihasilkan</div>
+        <div class="new-key-box">
+          <div class="key-value" id="newKeyValue"></div>
+          <button class="btn btn-primary btn-sm" id="copyKeyBtn" onclick="copyNewKey()" style="padding: 0 12px; font-weight:600;">
+            Salin
+          </button>
+        </div>
+        <div class="warning">
+          <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5">
+            <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+            <line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
+          </svg>
+          Simpan key ini sekarang! Key ini hanya ditampilkan sekali.
+        </div>
       </div>
+      
       <div class="modal-actions">
         <button class="btn btn-ghost" onclick="closeCreateModal()">Tutup</button>
         <button class="btn btn-primary" id="createBtn" onclick="createKey()">Buat Key</button>
@@ -482,22 +1072,58 @@
     </div>
   </div>
 
-  <div class="toast" id="toast"></div>
+  <div class="toast-container" id="toastContainer"></div>
 
   <script>
-    // Detect base path dynamically so it works behind nginx sub-path proxies
-    // (e.g. /gateway/ prefix). Strips trailing /admin or /admin/ from pathname.
+    // Dynamic base path parsing behind proxies (e.g. VPS location /gateway/)
     const _basePath = window.location.pathname
       .replace(/\/admin(?:\/.*)?$/, '')
       .replace(/\/+$/, '');
     const GATEWAY_URL = window.location.origin + (_basePath || '');
     let adminKey = '';
+    let logsList = []; // local cache for live filtering
+    let isLogsPaused = false;
+
+    // Switch Tabs
+    function switchTab(tabId) {
+      document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+      document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+      
+      document.getElementById('tabContent-' + tabId).classList.remove('hidden');
+      document.getElementById('tabBtn-' + tabId).classList.add('active');
+    }
+
+    // Password visibility toggler
+    function togglePasswordVisibility(inputId) {
+      const input = document.getElementById(inputId);
+      input.type = input.type === 'password' ? 'text' : 'password';
+    }
 
     function showToast(msg, type = 'success') {
-      const t = document.getElementById('toast');
-      t.textContent = msg;
-      t.className = 'toast ' + type + ' active';
-      setTimeout(() => t.classList.remove('active'), 3000);
+      const container = document.getElementById('toastContainer');
+      const toast = document.createElement('div');
+      toast.className = `toast ${type}`;
+      
+      let icon = '';
+      if (type === 'success') {
+        icon = `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>`;
+      } else if (type === 'error') {
+        icon = `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>`;
+      } else if (type === 'warning') {
+        icon = `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/></svg>`;
+      } else {
+        icon = `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>`;
+      }
+
+      toast.innerHTML = `<span class="toast-icon">${icon}</span><span>${msg}</span>`;
+      container.appendChild(toast);
+      
+      setTimeout(() => toast.classList.add('active'), 10);
+      
+      setTimeout(() => {
+        toast.classList.remove('active');
+        setTimeout(() => toast.remove(), 300);
+      }, 4000);
     }
 
     async function api(method, path, body) {
@@ -508,106 +1134,281 @@
       if (body) opts.body = JSON.stringify(body);
       const res = await fetch(GATEWAY_URL + path, opts);
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Request failed');
+      if (!res.ok) throw new Error(data.error || 'Aksi gagal dilakukan');
       return data;
     }
 
     async function authenticate() {
-      adminKey = document.getElementById('adminKey').value.trim();
-      if (!adminKey) return showToast('Masukkan admin key', 'error');
+      const inputVal = document.getElementById('adminKey').value.trim();
+      if (!inputVal) return showToast('Masukkan admin key', 'error');
+      
+      adminKey = inputVal;
       try {
         await api('GET', '/admin/health');
-        document.getElementById('mainContent').style.display = 'block';
-        document.getElementById('statusBadge').textContent = 'Connected';
-        document.getElementById('statusBadge').className = 'badge';
+        
+        document.getElementById('authSection').classList.add('hidden');
+        document.getElementById('mainContent').classList.remove('hidden');
+        document.getElementById('miniAuthBlock').classList.remove('hidden');
+        
+        const badge = document.getElementById('statusBadge');
+        badge.className = 'badge-status';
+        document.getElementById('statusDot').className = 'pulse-dot success';
+        document.getElementById('statusText').textContent = 'Online';
+        
+        const statEnvText = document.getElementById('statEnvText');
+        if (window.location.hostname.includes('workers.dev') || window.location.hostname.includes('cloudflare')) {
+          statEnvText.textContent = 'Cloudflare Workers';
+        } else {
+          statEnvText.textContent = 'VPS Node.js';
+        }
+
+        localStorage.setItem('cliply_admin_key', adminKey);
+        
         loadProviders();
         loadKeys();
-        showToast('Terhubung ke gateway');
+        startLogsAutoRefresh();
+        
+        switchTab('overview');
+        showToast('Dashboard terhubung', 'success');
       } catch (e) {
-        showToast('Admin key salah', 'error');
+        showToast('Admin API Key salah', 'error');
+        adminKey = '';
       }
     }
 
-    // ── Providers ──
+    function disconnect() {
+      adminKey = '';
+      document.getElementById('adminKey').value = '';
+      localStorage.removeItem('cliply_admin_key');
+      
+      stopLogsAutoRefresh();
+      
+      document.getElementById('mainContent').classList.add('hidden');
+      document.getElementById('miniAuthBlock').classList.add('hidden');
+      document.getElementById('authSection').classList.remove('hidden');
+      
+      const badge = document.getElementById('statusBadge');
+      badge.className = 'badge-status error';
+      document.getElementById('statusDot').className = 'pulse-dot muted';
+      document.getElementById('statusText').textContent = 'Offline';
+      
+      showToast('Sesi dashboard diakhiri', 'info');
+    }
+
+    // Dynamic defaults on Provider form select change
+    document.getElementById('providerType').addEventListener('change', function(e) {
+      const provider = e.target.value;
+      const useFor = document.getElementById('providerUseFor').value;
+      const modelField = document.getElementById('providerModel');
+      const urlField = document.getElementById('providerBaseUrl');
+      
+      if (provider === 'openai') {
+        modelField.value = useFor === 'transcription' ? 'whisper-1' : 'gpt-4o-mini';
+        urlField.value = 'https://api.openai.com/v1';
+      } else if (provider === 'anthropic') {
+        modelField.value = 'claude-3-5-sonnet-20241022';
+        urlField.value = 'https://api.anthropic.com/v1';
+      } else if (provider === 'gemini') {
+        modelField.value = 'gemini-2.5-flash';
+        urlField.value = 'https://generativelanguage.googleapis.com';
+      } else if (provider === 'groq') {
+        modelField.value = useFor === 'transcription' ? 'whisper-large-v3' : 'llama-3.3-70b-versatile';
+        urlField.value = 'https://api.groq.com/openai/v1';
+      } else if (provider === 'openrouter') {
+        modelField.value = 'google/gemini-2.5-flash';
+        urlField.value = 'https://openrouter.ai/api/v1';
+      } else {
+        modelField.value = '';
+        urlField.value = '';
+      }
+    });
+
+    document.getElementById('providerUseFor').addEventListener('change', function(e) {
+      const useFor = e.target.value;
+      const provider = document.getElementById('providerType').value;
+      const modelField = document.getElementById('providerModel');
+      
+      if (provider === 'openai' && useFor === 'transcription') {
+        modelField.value = 'whisper-1';
+      } else if (provider === 'openai' && useFor === 'chat') {
+        modelField.value = 'gpt-4o-mini';
+      } else if (provider === 'groq' && useFor === 'transcription') {
+        modelField.value = 'whisper-large-v3';
+      } else if (provider === 'groq' && useFor === 'chat') {
+        modelField.value = 'llama-3.3-70b-versatile';
+      }
+    });
+
+
+    // ── Providers Logic ──
 
     async function loadProviders() {
       try {
         const { providers, activeId } = await api('GET', '/admin/providers');
         renderProviders(providers, activeId);
       } catch (e) {
-        showToast('Gagal memuat providers: ' + e.message, 'error');
+        showToast('Gagal memuat list provider: ' + e.message, 'error');
+      }
+    }
+
+    function getProviderSVGLogo(type) {
+      type = type.toLowerCase();
+      // Clean monochrome outline SVGs
+      if (type === 'openai') {
+        return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="10"/><path d="M12 6v12M6 12h12M8.5 8.5l7 7M8.5 15.5l7-7"/></svg>`;
+      } else if (type === 'anthropic') {
+        return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="m3 21 9-18 9 18H3Z"/><path d="M9 14h6"/></svg>`;
+      } else if (type === 'gemini') {
+        return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="m12 3-2 6-6 2 6 2 2 6 2-6 6-2-6-2-2-6Z"/></svg>`;
+      } else if (type === 'groq') {
+        return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>`;
+      } else if (type === 'openrouter') {
+        return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="16" y="16" width="6" height="6" rx="1"/><rect x="2" y="2" width="6" height="6" rx="1"/>
+          <path d="M9 17h6M9 7h6M12 7v10"/></svg>`;
+      } else {
+        return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="2" y="5" width="20" height="14" rx="2" ry="2"/><line x1="2" y1="10" x2="22" y2="10"/><line x1="2" y1="15" x2="22" y2="15"/></svg>`;
       }
     }
 
     function renderProviderCard(p) {
-        let badgeClass = 'both';
-        let badgeText = 'BOTH';
-        if (p.useFor === 'chat') { badgeClass = 'chat'; badgeText = 'CHAT'; }
-        else if (p.useFor === 'transcription') { badgeClass = 'transcription'; badgeText = 'TRANSCRIPTION'; }
+      let useClass = 'both';
+      let useText = 'Chat & Audio';
+      if (p.useFor === 'chat') { useClass = 'chat'; useText = 'Chat / LLM'; }
+      else if (p.useFor === 'transcription') { useClass = 'transcription'; useText = 'Whisper'; }
 
-        return '<div class="provider-card ' + (p.isActive ? 'active-provider' : '') + '">' +
-          '<div class="provider-header">' +
-            '<span class="provider-name">' + escapeHtml(p.name) + 
-              '<span class="use-badge ' + badgeClass + '">' + badgeText + '</span>' +
-            '</span>' +
-            (p.isActive ? '<span class="status-active" style="padding:4px 10px;border-radius:12px;font-size:10px">AKTIF</span>' : '<span style="font-size:10px;color:#737373">TIDAK AKTIF</span>') +
-          '</div>' +
-          '<div class="provider-meta">' +
-            '<span class="meta-item">' + escapeHtml(p.provider) + '</span>' +
-            '<span class="meta-item">' + escapeHtml(p.model) + '</span>' +
-            '<span class="meta-item">TO: ' + p.timeout + 's</span>' +
-            '<span class="meta-item">Retries: ' + p.retries + '</span>' +
-          '</div>' +
-          '<div class="provider-actions">' +
-            '<button class="btn btn-ghost btn-sm" onclick="editProvider(\'' + p.id + '\')">&#9998; Edit</button>' +
-            '<button class="btn btn-success btn-sm" onclick="testProviderById(\'' + p.id + '\')">&#10003; Test</button>' +
-            '<button class="btn btn-danger btn-sm" onclick="deleteProvider(\'' + p.id + '\', \'' + escapeHtml(p.name) + '\')">&#10005; Hapus</button>' +
-            '<div style="flex:1"></div>' +
-            (p.isActive 
-              ? '<button class="btn btn-ghost btn-sm" onclick="toggleProvider(\'' + p.id + '\')">Nonaktifkan</button>' 
-              : '<button class="btn btn-primary btn-sm" onclick="toggleProvider(\'' + p.id + '\')">Aktifkan</button>') +
-          '</div>' +
-        '</div>';
+      const logo = getProviderSVGLogo(p.provider);
+
+      return `
+        <div class="provider-card ${p.isActive ? 'active-provider' : ''}">
+          <div class="provider-header">
+            <div class="provider-identity">
+              <div class="provider-logo-container">${logo}</div>
+              <div class="provider-title-wrap">
+                <span class="provider-card-name">
+                  ${escapeHtml(p.name)}
+                </span>
+                <span style="font-size: 11px; color: var(--muted-foreground);">${escapeHtml(p.provider)}</span>
+              </div>
+            </div>
+            
+            <div style="display: flex; align-items: center; gap: 8px;">
+              <span class="use-pill ${useClass}">${useText}</span>
+              <span class="status-badge-inline">
+                <span class="pulse-dot ${p.isActive ? 'success' : 'muted'}"></span>
+                <span style="color: ${p.isActive ? 'var(--success-color)' : 'var(--muted-foreground)'}; font-size:10px; font-weight: 500;">
+                  ${p.isActive ? 'ACTIVE' : 'INACTIVE'}
+                </span>
+              </span>
+            </div>
+          </div>
+          
+          <div class="provider-meta">
+            <span class="meta-badge">Model: ${escapeHtml(p.model)}</span>
+            <span class="meta-badge">Timeout: ${p.timeout}s</span>
+            <span class="meta-badge">Retries: ${p.retries}x</span>
+            <span class="meta-badge">Temp: ${p.temperature}</span>
+            <span class="meta-badge">${p.stream ? 'Stream Chat: On' : 'Stream Chat: Off'}</span>
+            <span class="meta-badge">${p.streamTranscribe !== false ? 'Stream Transcribe: On' : 'Stream Transcribe: Off'}</span>
+          </div>
+          
+          <div class="provider-actions">
+            <button class="btn btn-ghost btn-sm" onclick="editProvider('${p.id}')">Edit</button>
+            <button class="btn btn-ghost btn-sm" onclick="testProviderById('${p.id}')">Test</button>
+            <button class="btn btn-danger btn-sm" onclick="deleteProvider('${p.id}', '${escapeHtml(p.name)}')">Hapus</button>
+            <div style="flex:1"></div>
+            ${p.isActive 
+              ? `<button class="btn btn-ghost btn-sm" onclick="toggleProvider('${p.id}')" style="color: var(--warning-color); border-color: var(--warning-border);">Nonaktifkan</button>` 
+              : `<button class="btn btn-primary btn-sm" onclick="toggleProvider('${p.id}')">Aktifkan</button>`
+            }
+          </div>
+        </div>`;
     }
 
     function renderProviders(providers, activeId) {
-      const chatProviders = providers.filter(p => p.useFor === 'chat' || p.useFor === 'both');
-      const transcribeProviders = providers.filter(p => p.useFor === 'transcription' || p.useFor === 'both');
+      const chatProviders = providers
+        .filter(p => p.useFor === 'chat' || p.useFor === 'both')
+        .sort((a, b) => (b.isActive ? 1 : 0) - (a.isActive ? 1 : 0));
+      const transcribeProviders = providers
+        .filter(p => p.useFor === 'transcription' || p.useFor === 'both')
+        .sort((a, b) => (b.isActive ? 1 : 0) - (a.isActive ? 1 : 0));
 
       const chatEl = document.getElementById('providersListChat');
       const transEl = document.getElementById('providersListTranscribe');
 
-      let chatHeader = '<div style="font-size: 13px; font-weight: 600; color: #a3a3a3; margin: 16px 0 10px; text-transform: uppercase; letter-spacing: 0.05em;">Chat / LLM (Highlight)</div>';
-      let transHeader = '<div style="font-size: 13px; font-weight: 600; color: #a3a3a3; margin: 24px 0 10px; text-transform: uppercase; letter-spacing: 0.05em;">Transcription (Whisper)</div>';
-
-      if (!chatProviders.length) {
-        chatEl.innerHTML = chatHeader + '<div class="empty"><p>Belum ada provider Chat</p></div>';
+      // Update stat cards
+      const activeChatList = chatProviders.filter(p => p.isActive);
+      const statChatProv = document.getElementById('statChatProvider');
+      const statChatMod = document.getElementById('statChatModel');
+      if (activeChatList.length > 1) {
+        statChatProv.textContent = `Round Robin (${activeChatList.length} Active)`;
+        statChatProv.style.color = '#a78bfa';
+        statChatMod.textContent = activeChatList.map(p => p.model).join(', ');
+      } else if (activeChatList.length === 1) {
+        statChatProv.textContent = activeChatList[0].name;
+        statChatProv.style.color = '#fff';
+        statChatMod.textContent = activeChatList[0].model;
       } else {
-        chatEl.innerHTML = chatHeader + chatProviders.map(renderProviderCard).join('');
+        statChatProv.textContent = 'None';
+        statChatProv.style.color = 'var(--danger-color)';
+        statChatMod.textContent = 'Aktifkan provider LLM';
+      }
+
+      const activeTranscribeList = transcribeProviders.filter(p => p.isActive);
+      const statTranscribeProv = document.getElementById('statTranscribeProvider');
+      const statTranscribeMod = document.getElementById('statTranscribeModel');
+      if (activeTranscribeList.length > 1) {
+        statTranscribeProv.textContent = `Round Robin (${activeTranscribeList.length} Active)`;
+        statTranscribeProv.style.color = '#a78bfa';
+        statTranscribeMod.textContent = activeTranscribeList.map(p => p.model).join(', ');
+      } else if (activeTranscribeList.length === 1) {
+        statTranscribeProv.textContent = activeTranscribeList[0].name;
+        statTranscribeProv.style.color = '#fff';
+        statTranscribeMod.textContent = activeTranscribeList[0].model;
+      } else {
+        statTranscribeProv.textContent = 'None';
+        statTranscribeProv.style.color = 'var(--warning-color)';
+        statTranscribeMod.textContent = 'Transkripsi dinonaktifkan';
+      }
+
+      // Render Lists
+      if (!chatProviders.length) {
+        chatEl.innerHTML = `<div class="empty-state"><p>Belum ada profile Chat/LLM.</p></div>`;
+      } else {
+        chatEl.innerHTML = chatProviders.map(renderProviderCard).join('');
       }
 
       if (!transcribeProviders.length) {
-        transEl.innerHTML = transHeader + '<div class="empty"><p>Belum ada provider Transcription</p></div>';
+        transEl.innerHTML = `<div class="empty-state"><p>Belum ada profile Transcription.</p></div>`;
       } else {
-        transEl.innerHTML = transHeader + transcribeProviders.map(renderProviderCard).join('');
+        transEl.innerHTML = transcribeProviders.map(renderProviderCard).join('');
       }
     }
 
     function openProviderModal(editId) {
       document.getElementById('providerEditId').value = editId || '';
-      document.getElementById('providerModalTitle').textContent = editId ? 'Edit Provider' : 'Tambah Provider';
+      document.getElementById('providerModalTitle').textContent = editId ? 'Edit Provider Profile' : 'Tambah Provider AI';
       document.getElementById('testResult').className = 'test-result';
+      document.getElementById('testResult').style.display = 'none';
+      
       if (!editId) {
         document.getElementById('providerName').value = '';
         document.getElementById('providerType').value = 'openai';
         document.getElementById('providerApiKey').value = '';
-        document.getElementById('providerModel').value = '';
-        document.getElementById('providerBaseUrl').value = '';
+        document.getElementById('providerApiKey').placeholder = 'Masukkan API Key resmi (sk-...)';
+        document.getElementById('providerModel').value = 'gpt-4o-mini';
+        document.getElementById('providerBaseUrl').value = 'https://api.openai.com/v1';
         document.getElementById('providerTemp').value = '0.7';
         document.getElementById('providerMaxTokens').value = '4096';
         document.getElementById('providerTimeout').value = '30';
         document.getElementById('providerRetries').value = '2';
         document.getElementById('providerStream').checked = true;
+        document.getElementById('providerStreamTranscribe').checked = true;
         document.getElementById('providerUseFor').value = 'both';
       }
       document.getElementById('providerModal').classList.add('active');
@@ -625,7 +1426,7 @@
         document.getElementById('providerName').value = p.name;
         document.getElementById('providerType').value = p.provider;
         document.getElementById('providerApiKey').value = '';
-        document.getElementById('providerApiKey').placeholder = 'Masukkan API key baru atau kosongkan untuk tidak mengubah';
+        document.getElementById('providerApiKey').placeholder = 'Kosongkan jika tidak ingin merubah API Key';
         document.getElementById('providerModel').value = p.model;
         document.getElementById('providerBaseUrl').value = p.baseUrl || '';
         document.getElementById('providerTemp').value = p.temperature;
@@ -633,9 +1434,10 @@
         document.getElementById('providerTimeout').value = p.timeout;
         document.getElementById('providerRetries').value = p.retries;
         document.getElementById('providerStream').checked = p.stream;
+        document.getElementById('providerStreamTranscribe').checked = p.streamTranscribe !== false;
         document.getElementById('providerUseFor').value = p.useFor || 'both';
       } catch (e) {
-        showToast('Gagal memuat provider: ' + e.message, 'error');
+        showToast('Gagal memuat detail provider: ' + e.message, 'error');
       }
     }
 
@@ -651,6 +1453,7 @@
         timeout: parseInt(document.getElementById('providerTimeout').value) || 30,
         retries: parseInt(document.getElementById('providerRetries').value) || 2,
         stream: document.getElementById('providerStream').checked,
+        streamTranscribe: document.getElementById('providerStreamTranscribe').checked,
         useFor: document.getElementById('providerUseFor').value,
       };
 
@@ -659,17 +1462,17 @@
         body.apiKey = apiKey;
       }
 
-      if (!body.name) return showToast('Nama wajib diisi', 'error');
-      if (!body.model) return showToast('Model wajib diisi', 'error');
-      if (!editId && !apiKey) return showToast('API key wajib diisi', 'error');
+      if (!body.name) return showToast('Nama profile wajib diisi', 'error');
+      if (!body.model) return showToast('Model name wajib diisi', 'error');
+      if (!editId && !apiKey) return showToast('API key wajib untuk provider baru', 'error');
 
       try {
         if (editId) {
           await api('PUT', '/admin/providers/' + editId, body);
-          showToast('Provider diupdate');
+          showToast('Provider profile diperbarui');
         } else {
-          const result = await api('POST', '/admin/providers', body);
-          showToast('Provider dibuat');
+          await api('POST', '/admin/providers', body);
+          showToast('Provider profile dibuat');
         }
         closeProviderModal();
       } catch (e) {
@@ -681,8 +1484,9 @@
       const btn = document.getElementById('testBtn');
       const resultEl = document.getElementById('testResult');
       btn.disabled = true;
-      btn.textContent = 'Testing...';
+      btn.innerHTML = `Testing...`;
       resultEl.className = 'test-result';
+      resultEl.style.display = 'none';
 
       try {
         const body = {
@@ -693,96 +1497,137 @@
           timeout: parseInt(document.getElementById('providerTimeout').value) || 15,
           useFor: document.getElementById('providerUseFor').value,
         };
-        if (!body.apiKey) { showToast('Masukkan API key dulu', 'error'); return; }
-        if (!body.model) { showToast('Masukkan model dulu', 'error'); return; }
+        
+        const editId = document.getElementById('providerEditId').value;
+        if (editId && !body.apiKey) {
+          resultEl.className = 'test-result error active';
+          resultEl.style.display = 'block';
+          resultEl.innerHTML = 'Silakan isi API key untuk melakukan test form.';
+          return;
+        }
+
+        if (!body.apiKey) { showToast('Masukkan API key terlebih dahulu', 'error'); return; }
+        if (!body.model) { showToast('Masukkan model terlebih dahulu', 'error'); return; }
 
         const result = await api('POST', '/admin/providers/test', body);
+        resultEl.style.display = 'block';
         if (result.success) {
           resultEl.className = 'test-result success active';
-          resultEl.innerHTML = '&#10003; Connected! Response: ' + result.responseTimeMs + 'ms' + (result.model ? ' | Model: ' + result.model : '');
+          resultEl.innerHTML = `✓ Koneksi Sukses! Latency: ${result.responseTimeMs}ms`;
         } else {
           resultEl.className = 'test-result error active';
-          resultEl.innerHTML = '&#10005; Failed: ' + result.error;
+          resultEl.innerHTML = `✗ Gagal: ${result.error}`;
         }
       } catch (e) {
+        resultEl.style.display = 'block';
         resultEl.className = 'test-result error active';
-        resultEl.innerHTML = '&#10005; Error: ' + e.message;
+        resultEl.innerHTML = `✗ Error: ${e.message}`;
       } finally {
         btn.disabled = false;
-        btn.textContent = 'Test Connection';
+        btn.innerHTML = `Test Koneksi`;
       }
     }
 
     async function testProviderById(id) {
+      showToast('Mengetes koneksi ke provider...', 'info');
       try {
         const result = await api('POST', '/admin/providers/' + id + '/test');
         if (result.success) {
-          showToast('OK (' + result.responseTimeMs + 'ms)' + (result.model ? ' - ' + result.model : ''));
+          showToast(`Koneksi Oke! (${result.responseTimeMs}ms) ${result.model ? '- Model: ' + result.model : ''}`, 'success');
         } else {
-          showToast('Failed: ' + result.error, 'error');
+          showToast(`Tes Koneksi Gagal: ${result.error}`, 'error');
         }
       } catch (e) {
-        showToast('Error: ' + e.message, 'error');
+        showToast(`Error: ${e.message}`, 'error');
       }
     }
 
     async function toggleProvider(id) {
       try {
-        await api('POST', '/admin/providers/' + id + '/toggle');
-        showToast('Status provider diupdate');
+        const res = await api('POST', '/admin/providers/' + id + '/toggle');
+        showToast(res.message, 'success');
         loadProviders();
       } catch (e) {
-        showToast('Gagal update provider: ' + e.message, 'error');
+        showToast('Gagal mengubah status: ' + e.message, 'error');
       }
     }
 
     async function deleteProvider(id, name) {
-      if (!confirm('Hapus provider "' + name + '"?')) return;
+      if (!confirm(`Hapus provider profile "${name}"?`)) return;
       try {
         await api('DELETE', '/admin/providers/' + id);
-        showToast('Provider dihapus');
+        showToast(`Provider "${name}" dihapus`);
         loadProviders();
       } catch (e) {
-        showToast('Gagal: ' + e.message, 'error');
+        showToast('Gagal menghapus: ' + e.message, 'error');
       }
     }
 
-    // ── API Keys ──
+
+    // ── API Keys Logic ──
 
     async function loadKeys() {
       try {
         const { keys } = await api('GET', '/admin/keys');
         renderKeys(keys);
       } catch (e) {
-        showToast('Gagal memuat keys: ' + e.message, 'error');
+        showToast('Gagal memuat API keys: ' + e.message, 'error');
       }
     }
 
     function renderKeys(keys) {
       const tbody = document.getElementById('keysTableBody');
+      
+      const activeKeys = keys.filter(k => k.isActive && (!k.expiresAt || Date.now() < k.expiresAt));
+      document.getElementById('statActiveKeys').textContent = activeKeys.length;
+
       if (!keys.length) {
-        tbody.innerHTML = '<tr><td colspan="6" class="empty"><div class="empty-icon">&#128273;</div><p>Belum ada API key</p><p class="empty-hint">Buat key baru untuk mulai mengakses gateway</p></td></tr>';
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="5" class="empty-state">
+              <p>Belum ada API key terdaftar</p>
+              <p class="empty-hint">Buat key baru agar client dapat mengakses gateway.</p>
+            </td>
+          </tr>`;
         return;
       }
+      
       tbody.innerHTML = keys.map(function(k) {
-        var status = !k.isActive ? 'disabled' : (k.expiresAt && Date.now() > k.expiresAt) ? 'expired' : 'active';
-        var statusLabel = status === 'active' ? 'Aktif' : status === 'expired' ? 'Kadaluarsa' : 'Nonaktif';
-        var created = new Date(k.createdAt).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
-        var expires = k.expiresAt ? new Date(k.expiresAt).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Selamanya';
-        return '<tr>' +
-          '<td><div class="key-name">' + escapeHtml(k.name) + '</div><div class="key-id">' + k.id + '</div></td>' +
-          '<td><span class="key-status status-' + status + '">' + statusLabel + '</span></td>' +
-          '<td class="key-usage">' + k.usageTotal.toLocaleString() + '</td>' +
-          '<td class="key-date">' + created + '</td>' +
-          '<td class="key-date">' + expires + '</td>' +
-          '<td><div class="actions">' +
-            '<button class="btn btn-danger btn-sm" onclick="deleteKey(\'' + k.id + '\', \'' + escapeHtml(k.name) + '\')">Hapus</button>' +
-          '</div></td>' +
-        '</tr>';
+        const isExpired = k.expiresAt && Date.now() > k.expiresAt;
+        const status = !k.isActive ? 'disabled' : isExpired ? 'expired' : 'active';
+        const statusLabel = status === 'active' ? 'Aktif' : status === 'expired' ? 'Kadaluarsa' : 'Nonaktif';
+        
+        const created = new Date(k.createdAt).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+        const expires = k.expiresAt ? new Date(k.expiresAt).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Selamanya';
+        
+        return `
+          <tr>
+            <td>
+              <div class="key-name-cell">
+                <span>${escapeHtml(k.name)}</span>
+                <span class="key-id-sub">ID: ${k.id}</span>
+              </div>
+            </td>
+            <td>
+              <span class="key-status-pill ${status}">${statusLabel}</span>
+            </td>
+            <td>
+              <span class="key-usage-value">${k.usageTotal.toLocaleString('id-ID')}</span>
+            </td>
+            <td class="date-val">
+              <span>${expires}</span>
+            </td>
+            <td style="text-align: right;">
+              <button class="btn btn-danger btn-sm" onclick="deleteKey('${k.id}', '${escapeHtml(k.name)}')">
+                Revoke
+              </button>
+            </td>
+          </tr>`;
       }).join('');
     }
 
     function escapeHtml(str) {
+      if (!str) return '';
       var div = document.createElement('div');
       div.textContent = str;
       return div.innerHTML;
@@ -794,6 +1639,7 @@
       document.getElementById('newKeyResult').classList.remove('active');
       document.getElementById('createBtn').disabled = false;
     }
+    
     function closeCreateModal() {
       document.getElementById('createModal').classList.remove('active');
       loadKeys();
@@ -801,69 +1647,179 @@
 
     async function createKey() {
       var name = document.getElementById('newKeyName').value.trim();
-      if (!name) return showToast('Nama key wajib diisi', 'error');
+      if (!name) return showToast('Nama key / client wajib diisi', 'error');
+      
       var expiresIn = document.getElementById('newKeyExpiry').value;
       var rateLimit = parseInt(document.getElementById('newKeyRateLimit').value) || 60;
       var dailyLimit = parseInt(document.getElementById('newKeyDailyLimit').value) || 10000;
+      
       try {
         document.getElementById('createBtn').disabled = true;
-        var result = await api('POST', '/admin/keys', { name: name, expiresIn: expiresIn, rateLimit: rateLimit, dailyLimit: dailyLimit, permissions: ['chat', 'models', 'transcribe'] });
+        
+        var result = await api('POST', '/admin/keys', { 
+          name: name, 
+          expiresIn: expiresIn, 
+          rateLimit: rateLimit, 
+          dailyLimit: dailyLimit, 
+          permissions: ['chat', 'models', 'transcribe'] 
+        });
+        
         document.getElementById('newKeyValue').textContent = result.key;
         document.getElementById('newKeyResult').classList.add('active');
-        showToast('API key berhasil dibuat');
+        showToast('API Key sukses dihasilkan!', 'success');
       } catch (e) {
-        showToast('Gagal membuat key: ' + e.message, 'error');
+        showToast('Gagal membuat API key: ' + e.message, 'error');
         document.getElementById('createBtn').disabled = false;
       }
     }
 
+    function copyNewKey() {
+      const keyVal = document.getElementById('newKeyValue').textContent;
+      if (!keyVal) return;
+      
+      navigator.clipboard.writeText(keyVal).then(() => {
+        const btn = document.getElementById('copyKeyBtn');
+        btn.textContent = 'Tersalin!';
+        btn.className = 'btn btn-ghost btn-sm';
+        showToast('API key disalin!', 'success');
+        
+        setTimeout(() => {
+          btn.textContent = 'Salin';
+          btn.className = 'btn btn-primary btn-sm';
+        }, 2000);
+      }).catch(err => {
+        showToast('Gagal menyalin key: ' + err, 'error');
+      });
+    }
+
     async function deleteKey(keyId, name) {
-      if (!confirm('Hapus key "' + name + '"?')) return;
+      if (!confirm(`Revoke API Key untuk "${name}"?`)) return;
       try {
         await api('DELETE', '/admin/keys/' + keyId);
         loadKeys();
-        showToast('Key berhasil dihapus');
+        showToast('API Key berhasil dihapus', 'success');
       } catch (e) {
         showToast('Gagal menghapus key: ' + e.message, 'error');
       }
     }
 
-    // ── Request Logs ──
+
+    // ── Live Logs System ──
 
     let logsInterval = null;
 
     async function loadLogs() {
       try {
-        const { logs } = await api('GET', '/admin/logs?limit=20');
+        const { logs } = await api('GET', '/admin/logs?limit=25');
+        logsList = logs;
         renderLogs(logs);
       } catch (e) {
-        console.warn('[logs] load failed:', e.message);
+        console.warn('[live-logs] gagal memuat log:', e.message);
       }
     }
 
     function renderLogs(logs) {
-      const tbody = document.getElementById('logsTableBody');
-      if (!logs.length) {
-        tbody.innerHTML = '<tr><td colspan="5" class="empty"><div class="empty-icon">&#9889;</div><p>Belum ada request dari Cliply</p><p class="empty-hint">Log akan muncul saat ada request masuk</p></td></tr>';
+      const tbody = document.querySelector('#terminalBody #logsTableBody');
+      const searchPath = document.getElementById('logSearchPath').value.toLowerCase().trim();
+      const searchStatus = document.getElementById('logSearchStatus').value;
+
+      let filtered = logs;
+      if (searchPath) {
+        filtered = filtered.filter(l => l.path && l.path.toLowerCase().includes(searchPath));
+      }
+      if (searchStatus !== 'all') {
+        filtered = filtered.filter(l => {
+          const s = l.status;
+          if (searchStatus === '2xx') return s >= 200 && s < 300;
+          if (searchStatus === '4xx') return s >= 400 && s < 500;
+          if (searchStatus === '5xx') return s >= 500;
+          return true;
+        });
+      }
+
+      if (!filtered.length) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="5" class="terminal-empty">
+              <span>Tidak ada log.</span>
+            </td>
+          </tr>`;
         return;
       }
-      tbody.innerHTML = logs.map(function(log) {
-        var time = new Date(log.timestamp).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-        var statusClass = log.status >= 500 ? 'status-5xx' : log.status >= 400 ? 'status-4xx' : log.status >= 200 && log.status < 300 ? 'status-2xx' : 'status-other';
-        var methodLower = log.method.toLowerCase();
-        var methodClass = 'method-' + methodLower;
-        return '<tr>' +
-          '<td class="key-date">' + time + '</td>' +
-          '<td><span class="method-badge ' + methodClass + '">' + log.method + '</span></td>' +
-          '<td style="font-family:monospace;font-size:12px;color:#a3a3a3">' + escapeHtml(log.path) + '</td>' +
-          '<td class="' + statusClass + '">' + log.status + '</td>' +
-          '<td class="key-usage">' + log.duration + 'ms</td>' +
-        '</tr>';
+
+      tbody.innerHTML = filtered.map(function(log) {
+        const localTime = new Date(log.timestamp).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        const statusClass = log.status >= 500 ? 'status-5xx' : log.status >= 400 ? 'status-4xx' : log.status >= 200 && log.status < 300 ? 'status-2xx' : 'status-other';
+        const methodClass = 'method-' + log.method.toLowerCase();
+        const keyDisplay = log.keyName ? escapeHtml(log.keyName) : 'Unknown Key';
+        const modelDisplay = log.model ? ` <span style="color: var(--muted-foreground); font-size: 11px; margin-left: 6px;">(${escapeHtml(log.model)})</span>` : '';
+        
+        return `
+          <tr>
+            <td style="color: var(--muted-foreground); font-size:11px;">${localTime}</td>
+            <td style="color: #ffffff; font-weight: 500; font-size:12px;">${keyDisplay}</td>
+            <td>
+              <span class="method-badge ${methodClass}">${log.method}</span>
+              <span style="color: #ffffff; font-weight: 500; margin-left: 4px;">${escapeHtml(log.path)}</span>
+              ${modelDisplay}
+            </td>
+            <td><span class="${statusClass}">${log.status}</span></td>
+            <td style="text-align: right; color: var(--muted-foreground);">${log.duration}ms</td>
+          </tr>`;
       }).join('');
     }
 
+    function filterLogs() {
+      renderLogs(logsList);
+    }
+
+    function toggleLogsPause() {
+      const btn = document.getElementById('logsPauseBtn');
+      const statusInd = document.getElementById('logListenStatus');
+      const statusDot = document.getElementById('logListenDot');
+      const statusText = document.getElementById('logListenText');
+
+      if (isLogsPaused) {
+        isLogsPaused = false;
+        btn.textContent = 'Pause Refresh';
+        btn.className = 'btn btn-ghost btn-sm';
+        statusInd.className = 'terminal-status-indicator';
+        statusDot.className = 'pulse-dot success';
+        statusText.textContent = 'Listening';
+        
+        loadLogs();
+        logsInterval = setInterval(loadLogs, 3000);
+        showToast('Live log diaktifkan', 'info');
+      } else {
+        isLogsPaused = true;
+        btn.textContent = 'Resume Refresh';
+        btn.className = 'btn btn-secondary btn-sm';
+        statusInd.className = 'terminal-status-indicator paused';
+        statusDot.className = 'pulse-dot muted';
+        statusText.textContent = 'Paused';
+        
+        if (logsInterval) {
+          clearInterval(logsInterval);
+          logsInterval = null;
+        }
+        showToast('Live log dijeda', 'warning');
+      }
+    }
+
+    function clearLocalLogsDisplay() {
+      const tbody = document.querySelector('#terminalBody #logsTableBody');
+      tbody.innerHTML = `
+        <tr>
+          <td colspan="5" class="terminal-empty">
+            <span>Tampilan log dibersihkan. Menunggu logs baru...</span>
+          </td>
+        </tr>`;
+      logsList = [];
+      showToast('Tampilan console log dibersihkan', 'info');
+    }
+
     function startLogsAutoRefresh() {
-      if (logsInterval) return;
+      if (logsInterval || isLogsPaused) return;
       loadLogs();
       logsInterval = setInterval(loadLogs, 3000);
     }
@@ -877,27 +1833,45 @@
 
     (async function checkHealth() {
       try {
-        var res = await fetch(GATEWAY_URL + '/health', { signal: AbortSignal.timeout(5000) });
+        var res = await fetch(GATEWAY_URL + '/health', { signal: AbortSignal.timeout(4000) });
         var data = await res.json();
         var badge = document.getElementById('statusBadge');
+        var dot = document.getElementById('statusDot');
+        var text = document.getElementById('statusText');
+        
         if (res.ok && data.status === 'ok') {
-          badge.textContent = 'Online';
-          badge.className = 'badge';
+          badge.className = 'badge-status';
+          dot.className = 'pulse-dot success';
+          text.textContent = 'Online';
         } else {
-          badge.textContent = 'Error';
-          badge.className = 'badge error';
+          badge.className = 'badge-status error';
+          dot.className = 'pulse-dot muted';
+          text.textContent = 'Error';
         }
       } catch (e) {
         var badge = document.getElementById('statusBadge');
-        badge.textContent = 'Offline';
-        badge.className = 'badge error';
+        var dot = document.getElementById('statusDot');
+        var text = document.getElementById('statusText');
+        badge.className = 'badge-status error';
+        dot.className = 'pulse-dot muted';
+        text.textContent = 'Offline';
       }
     })();
 
+    // Auto-login from localStorage or URL hash (and clear hash to hide password)
+    var savedKey = localStorage.getItem('cliply_admin_key');
     if (window.location.hash) {
       var hashKey = window.location.hash.slice(1);
-      document.getElementById('adminKey').value = hashKey;
-      adminKey = hashKey;
+      if (hashKey) {
+        savedKey = hashKey;
+        // Clean up the hash immediately from the address bar so it's not visible!
+        history.replaceState(null, document.title, window.location.pathname + window.location.search);
+      }
+    }
+    
+    if (savedKey) {
+      document.getElementById('adminKey').value = savedKey;
+      adminKey = savedKey;
       authenticate();
     }
   </script>

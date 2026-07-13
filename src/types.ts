@@ -2,6 +2,8 @@ export interface Env {
   API_KEYS: KVNamespace;
   ENVIRONMENT: string;
   ADMIN_API_KEY: string;
+  SUPABASE_URL?: string;
+  SUPABASE_ANON_KEY?: string;
 }
 
 export interface GatewayKey {
@@ -53,6 +55,7 @@ export interface ProviderConfig {
   temperature: number;
   maxTokens: number;
   stream: boolean;
+  streamTranscribe?: boolean;
   timeout: number;
   retries: number;
   isActive: boolean;

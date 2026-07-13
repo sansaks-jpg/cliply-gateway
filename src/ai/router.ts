@@ -25,8 +25,8 @@ export async function routeChatCompletion(
   const makeRequest = async (payload: { url: string; headers: Record<string, string>; body: unknown }) => {
     const controller = new AbortController();
     const timeoutMs = stream
-      ? Math.max((config.timeout || 30) * 1000, 300_000)
-      : (config.timeout || 30) * 1000;
+      ? Math.max((config.timeout || 60) * 1000, 300_000)
+      : (config.timeout || 120) * 1000; // Default 120s untuk non-stream agar model reasoning tidak timeout
     const timeout = setTimeout(() => controller.abort(), timeoutMs);
 
     try {

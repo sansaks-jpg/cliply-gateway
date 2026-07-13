@@ -177,9 +177,35 @@ export async function listGatewayKeys(env: Env): Promise<GatewayKey[]> {
 }
 
 export async function recordUsage(env: Env, keyId: string, endpoint: string, provider: string): Promise<void> {
-  // Disabled KV usage writes to save the 1000/day free tier limit.
-  // A single request was triggering 5 KV writes total (logs + usage + rate limits).
   console.log(`[usage] keyId=${keyId} endpoint=${endpoint} provider=${provider}`);
+  try {
+    const keyHash = await env.API_KEYS.get(`keyid:${keyId}`);
+    if (!keyHash) return;
+
+    const keyDataStr = await env.API_KEYS.get(`key:${keyHash}`);
+    if (!keyDataStr) return;
+
+    const keyData: GatewayKey = JSON.parse(keyDataStr);
+    keyData.usageTotal = (keyData.usageTotal || 0) + 1;
+    keyData.lastUsedAt = Date.now();
+
+    // Save updated individual key
+    await env.API_KEYS.put(`key:${keyHash}`, JSON.stringify(keyData));
+
+    // Update keys index list
+    const keysStr = await env.API_KEYS.get("index:keys");
+    if (keysStr) {
+      const keys: GatewayKey[] = JSON.parse(keysStr);
+      const idx = keys.findIndex(k => k.id === keyId);
+      if (idx !== -1) {
+        keys[idx].usageTotal = keyData.usageTotal;
+        keys[idx].lastUsedAt = keyData.lastUsedAt;
+        await env.API_KEYS.put("index:keys", JSON.stringify(keys));
+      }
+    }
+  } catch (e) {
+    console.error("Failed to record usage in database:", e);
+  }
 }
 
 async function hashKey(key: string): Promise<string> {
@@ -196,7 +222,41 @@ async function checkAndIncrementRateLimit(
   perMinuteLimit: number,
   perDayLimit: number,
 ): Promise<string | null> {
-  // Bypassed KV operations for rate limiting to save KV free tier Writes quota.
+  // If limits are 0, it means unlimited
+  if (perMinuteLimit === 0 && perDayLimit === 0) {
+    return null;
+  }
+
+  const now = Date.now();
+  
+  // 1. Minute Limit (Rate Limit)
+  if (perMinuteLimit > 0) {
+    const minuteKey = `rl:min:${keyId}:${Math.floor(now / 60000)}`;
+    const currentMinStr = await env.API_KEYS.get(minuteKey);
+    const currentMin = currentMinStr ? parseInt(currentMinStr, 10) : 0;
+    
+    if (currentMin >= perMinuteLimit) {
+      return "Rate limit exceeded (max " + perMinuteLimit + " req/min)";
+    }
+    
+    // Increment and set 60 seconds expiration
+    await env.API_KEYS.put(minuteKey, String(currentMin + 1), { expirationTtl: 60 });
+  }
+
+  // 2. Daily Limit (Quota)
+  if (perDayLimit > 0) {
+    const dayKey = `rl:day:${keyId}:${Math.floor(now / 86400000)}`;
+    const currentDayStr = await env.API_KEYS.get(dayKey);
+    const currentDay = currentDayStr ? parseInt(currentDayStr, 10) : 0;
+    
+    if (currentDay >= perDayLimit) {
+      return "Daily limit exceeded (max " + perDayLimit + " req/day)";
+    }
+    
+    // Increment and set 24 hours expiration
+    await env.API_KEYS.put(dayKey, String(currentDay + 1), { expirationTtl: 86400 });
+  }
+
   return null;
 }
 

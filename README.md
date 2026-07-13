@@ -40,9 +40,12 @@ User (Cliply Web/App)
 
 ## Tech Stack
 
-- **Runtime:** Cloudflare Workers
+- **Runtime:** Cloudflare Workers / Node.js (VPS)
 - **Framework:** Hono (v4)
-- **Storage:** Cloudflare KV (API keys, provider configs, rate limits, usage logs)
+- **Storage:** 
+  - **Cloudflare KV** (Default pada Cloudflare Workers)
+  - **Supabase KV** (Alternatif universal yang berjalan di Workers & VPS)
+  - **Local JSON File** (`kv.json` sebagai emulator lokal di VPS)
 - **Language:** TypeScript
 
 ## Setup
@@ -95,6 +98,21 @@ npm run deploy:prod
 ```
 
 Setelah deploy, akses `/admin` untuk dashboard admin, lalu tambahkan provider dan buat API key.
+
+### Setup Supabase KV (Opsional)
+
+Gateway mendukung penyimpanan berbasis Supabase sebagai database layer alternatif (menggantikan Cloudflare KV atau LocalKV lokal). Ini sangat berguna untuk sinkronisasi data secara terpusat antara Cloudflare Workers dan VPS Node.js.
+
+#### 1. Jalankan Skema SQL di Supabase
+Jalankan isi dari file `supabase_schema.sql` di SQL Editor dashboard Supabase Anda untuk membuat tabel `cliply_kv` beserta index dan policy RLS-nya.
+
+#### 2. Set Environment Variables
+Cukup tambahkan variabel lingkungan berikut (di Secrets Cloudflare Workers atau berkas `.env` di VPS):
+```env
+SUPABASE_URL=https://your-project-id.supabase.co
+SUPABASE_ANON_KEY=your-anon-public-key
+```
+Jika kedua variabel ini terdeteksi pada saat startup, gateway akan secara otomatis menggunakannya sebagai database layer.
 
 ## API Endpoints
 

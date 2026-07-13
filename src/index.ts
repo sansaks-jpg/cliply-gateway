@@ -6,22 +6,27 @@ import { routeChatCompletion, routeTranscription } from "./ai/router";
 import { adminRoutes } from "./routes/admin";
 import adminHtml from "./admin.html";
 
-type Variables = { keyData: GatewayKey; requestId: string };
+type Variables = { keyData: GatewayKey; requestId: string; loggedModel?: string };
 
 const app = new Hono<{ Bindings: Env; Variables: Variables }>();
 
-// Load process.env and inject LocalKV in Node.js compatibility mode (must run first)
+// Load process.env and inject LocalKV / SupabaseKV (must run first)
 app.use("*", async (c, next) => {
   if (!c.env) c.env = {} as any;
   if (typeof process !== "undefined" && process.env) {
     Object.assign(c.env, process.env);
-    
-    // Inject LocalKV dynamic emulator for Node.js
-    if (!c.env.API_KEYS) {
-      const { LocalKV } = await import("./services/local-kv");
-      c.env.API_KEYS = new LocalKV("./kv.json") as any;
-    }
   }
+
+  // If Supabase credentials are provided, use SupabaseKV as the database layer (works on both Workers & Node.js)
+  if (c.env.SUPABASE_URL && c.env.SUPABASE_ANON_KEY) {
+    const { SupabaseKV } = await import("./services/supabase-kv");
+    c.env.API_KEYS = new SupabaseKV(c.env.SUPABASE_URL, c.env.SUPABASE_ANON_KEY) as any;
+  } else if (typeof process !== "undefined" && process.env && !c.env.API_KEYS) {
+    // Fallback to LocalKV in Node.js/VPS if Supabase is not configured
+    const { LocalKV } = await import("./services/local-kv");
+    c.env.API_KEYS = new LocalKV("./kv.json") as any;
+  }
+
   await next();
 });
 
@@ -41,6 +46,7 @@ app.use("/v1/*", async (c, next) => {
   await next();
   const duration = Date.now() - start;
 
+  const keyData = c.get("keyData");
   const logEntry = {
     id: requestId,
     timestamp: start,
@@ -48,12 +54,23 @@ app.use("/v1/*", async (c, next) => {
     path: c.req.path,
     status: c.res.status,
     duration,
-    keyId: c.get("keyData")?.id || null,
+    keyId: keyData?.id || null,
+    keyName: keyData?.name || "Unknown Key",
+    model: c.get("loggedModel") || null,
   };
 
   const key = "log:" + String(start).padStart(13, "0") + ":" + requestId;
-  // KV writes exhaust the 1,000 free writes/day very fast. Log to console instead.
   console.log("[request_log]", JSON.stringify(logEntry));
+
+  // Write to KV if using Node.js (LocalKV) or in staging/dev to avoid Cloudflare Workers write limit exhaustion
+  if (typeof process !== "undefined" || c.env.ENVIRONMENT !== "production") {
+    try {
+      // Expiration time set to 24 hours (86400 seconds) to prevent infinite growth
+      await c.env.API_KEYS.put(key, JSON.stringify(logEntry), { expirationTtl: 86400 });
+    } catch (e) {
+      console.error("Failed to save request log to KV:", e);
+    }
+  }
 });
 
 app.use("*", cors({
@@ -124,6 +141,7 @@ app.post("/v1/chat/completions", async (c) => {
     return c.json({ error: "messages array is required and must not be empty" }, 400);
   }
 
+  c.set("loggedModel", body.model || "default");
   const stream = !!body.stream;
 
   try {
@@ -163,6 +181,7 @@ app.post("/v1/transcribe", async (c) => {
   }
 
   const language = formData.get("language")?.toString() || undefined;
+  c.set("loggedModel", "Whisper Audio");
 
   try {
     const result = await routeTranscription(c.env, file, language);

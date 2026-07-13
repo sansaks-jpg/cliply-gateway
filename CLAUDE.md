@@ -3,6 +3,11 @@
 Gateway proxy AI — dual-platform: **Cloudflare Workers** (branch `main`) dan **VPS Node.js** (branch `feat/vps-node-deployment`).
 
 > **⚠️ PENTING:** Kedua platform punya **branch terpisah**. Jangan commit perubahan VPS ke `main` atau sebaliknya.
+>
+> **🤖 PANDUAN KONTEKS UNTUK AI (MANDATORI):**
+> * **Struktur Multi-Infrastruktur**: Jangan sekali-kali menggabungkan (*merge*) branch `feat/vps-node-deployment` (VPS) dengan branch `main` (Cloudflare Workers) karena akan merusak pustaka emulator database/KV lokal dan memicu kegagalan build/routing.
+> * **Identifikasi Branch Kerja**: Selalu jalankan `git branch` sebelum bekerja untuk mengetahui platform mana yang sedang Anda kembangkan (Cloudflare vs VPS).
+> * **Mekanisme Deployment VPS**: Pemuatan versi di VPS (`feat/vps-node-deployment`) dikelola secara manual via SSH ke Azure VM menggunakan kunci `.pem` dan perintah PM2, bukan otomatisasi GitHub Actions yang dipicu tag rilis `v*`.
 
 ---
 
@@ -211,3 +216,22 @@ cliply-api-gateway/
 npm run typecheck   # tsc validation
 npm run test        # Vitest unit tests
 ```
+
+## ⚙️ Versioning Policy
+
+Proyek Cliply API Gateway menggunakan **Semantic Versioning (SemVer)** dengan format `MAJOR.MINOR.PATCH` (saat ini Cliply API Gateway berada di versi `1.0.1`).
+
+### Aturan Kenaikan Versi:
+1. **PATCH (Digit ke-3)**: Naik untuk perbaikan bug (bug fix) kecil yang bersifat backward-compatible.
+   * Contoh: `1.0.0` → `1.0.1`
+2. **MINOR (Digit ke-2)**: Naik untuk penambahan fitur baru yang bersifat backward-compatible. Saat digit ke-2 naik, digit ke-3 (PATCH) **direset ke 0**.
+   * Contoh: `1.0.0` → `1.1.0`
+3. **MAJOR (Digit ke-1)**: Naik untuk perubahan besar yang tidak kompatibel ke belakang (breaking changes / API breaking). Saat digit ke-1 naik, digit ke-2 (MINOR) dan ke-3 (PATCH) **direset ke 0**.
+   * Contoh: `1.0.0` → `2.0.0`
+
+### Aturan Tambahan & Kasus Khusus:
+* **Urutan Skala**: `PATCH < MINOR < MAJOR`. Kenaikan digit di sebelah kiri akan selalu mereset semua digit di sebelah kanannya ke `0`. 
+  * *Penting*: Tidak boleh ada lompatan versi yang tidak logis seperti `1.0.1` → `2.1.12` (loncat MAJOR tetapi digit PATCH diisi angka acak selain 0).
+* **Development Phase (0.y.z)**: Selama versi MAJOR masih `0` (`0.x.y`), proyek dianggap dalam fase pengembangan (unstable). API dan perilakunya dapat berubah kapan saja tanpa dianggap breaking change resmi. Rilis publik/stabil pertama kali wajib disetel ke versi `1.0.0`.
+* **Version**: Saat ini `1.0.1`. Versi ini tercantum di: `package.json`. Saat menaikkan versi, pastikan untuk memperbaruinya di berkas tersebut sebelum melakukan commit sesuai dengan ketentuan di bagian **Versioning Policy**.
+

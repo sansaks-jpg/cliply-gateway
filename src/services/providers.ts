@@ -102,38 +102,66 @@ export async function getActiveProvider(env: Env): Promise<ProviderConfig | null
 }
 
 export async function getActiveProviderForChat(env: Env): Promise<ProviderConfig | null> {
-  // Try cache first (single get, no list)
-  const cached = await env.API_KEYS.get(CACHE_CHAT_PROVIDER);
-  if (cached) return JSON.parse(cached);
-  // Cache miss — refresh and retry
-  await refreshProviderCache(env);
-  const refreshed = await env.API_KEYS.get(CACHE_CHAT_PROVIDER);
-  return refreshed ? JSON.parse(refreshed) : null;
+  const providers = await listProviders(env);
+  const activeChatProviders = providers.filter(p => p.isActive && (p.useFor === "chat" || p.useFor === "both"));
+  
+  if (activeChatProviders.length === 0) {
+    const fallback = await getActiveProvider(env);
+    return fallback && fallback.useFor !== "transcription" ? fallback : null;
+  }
+  
+  if (activeChatProviders.length === 1) {
+    return activeChatProviders[0];
+  }
+  
+  // Multiple active providers -> Round-robin!
+  try {
+    const counterStr = await env.API_KEYS.get("rr:chat:counter");
+    let counter = counterStr ? parseInt(counterStr, 10) : 0;
+    
+    const selected = activeChatProviders[counter % activeChatProviders.length];
+    
+    // Increment and write counter (modulo to avoid overflow)
+    await env.API_KEYS.put("rr:chat:counter", String((counter + 1) % activeChatProviders.length));
+    
+    return selected;
+  } catch (e) {
+    console.error("Round-robin selection failed, falling back to first active:", e);
+    return activeChatProviders[0];
+  }
 }
 
 export async function getActiveProviderForTranscription(env: Env): Promise<ProviderConfig | null> {
-  // Try cache first (single get, no list)
-  const cached = await env.API_KEYS.get(CACHE_TRANSCRIPTION_PROVIDER);
-  if (cached) return JSON.parse(cached);
-  // Cache miss — refresh and retry
-  await refreshProviderCache(env);
-  const refreshed = await env.API_KEYS.get(CACHE_TRANSCRIPTION_PROVIDER);
-  return refreshed ? JSON.parse(refreshed) : null;
+  const providers = await listProviders(env);
+  const activeTranscriptionProviders = providers.filter(p => p.isActive && (p.useFor === "transcription" || p.useFor === "both"));
+  
+  if (activeTranscriptionProviders.length === 0) {
+    return null;
+  }
+  
+  if (activeTranscriptionProviders.length === 1) {
+    return activeTranscriptionProviders[0];
+  }
+  
+  // Multiple active transcription providers -> Round-robin!
+  try {
+    const counterStr = await env.API_KEYS.get("rr:transcribe:counter");
+    let counter = counterStr ? parseInt(counterStr, 10) : 0;
+    
+    const selected = activeTranscriptionProviders[counter % activeTranscriptionProviders.length];
+    
+    // Increment and write counter
+    await env.API_KEYS.put("rr:transcribe:counter", String((counter + 1) % activeTranscriptionProviders.length));
+    
+    return selected;
+  } catch (e) {
+    console.error("Round-robin selection failed, falling back to first active:", e);
+    return activeTranscriptionProviders[0];
+  }
 }
 
 export async function refreshProviderCache(env: Env): Promise<void> {
-  const providers = await listProviders(env);
-  const chatProvider = providers.find(p => p.isActive && (p.useFor === "chat" || p.useFor === "both"));
-  const transcriptionProvider = providers.find(p => p.isActive && (p.useFor === "transcription" || p.useFor === "both"));
-  const fallback = await getActiveProvider(env);
-  const fallbackChat = fallback && fallback.useFor !== "transcription" ? fallback : null;
-
-  // Kalau gak ada provider yang specifically useFor transcription/both,
-  // jangan pakai fallback — kirim null biar client tau transcription disabled.
-  await Promise.all([
-    env.API_KEYS.put(CACHE_CHAT_PROVIDER, JSON.stringify(chatProvider || fallbackChat || null)),
-    env.API_KEYS.put(CACHE_TRANSCRIPTION_PROVIDER, JSON.stringify(transcriptionProvider || null)),
-  ]);
+  // Deprecated: Round-robin selection evaluates dynamically from providers index list
 }
 
 export async function testProviderConnection(
