@@ -30,23 +30,24 @@ app.use("*", async (c, next) => {
   await next();
 });
 
-// Request logging middleware — only log cliply client requests (has X-API-Key)
+// Request logging middleware — log all /v1/* client requests
 app.use("/v1/*", async (c, next) => {
   const requestId = c.req.header("X-Request-Id") || generateRequestId();
   c.set("requestId", requestId);
   c.header("X-Request-Id", requestId);
 
   const apiKey = c.req.header("X-API-Key") || c.req.header("Authorization")?.replace("Bearer ", "");
-  if (!apiKey) {
-    await next();
-    return;
-  }
-
   const start = Date.now();
-  await next();
-  const duration = Date.now() - start;
 
+  await next();
+
+  const duration = Date.now() - start;
   const keyData = c.get("keyData");
+
+  const apiKeyDisplay = apiKey 
+    ? (apiKey.length > 12 ? `${apiKey.slice(0, 8)}...${apiKey.slice(-4)}` : apiKey) 
+    : "-";
+
   const logEntry = {
     id: requestId,
     timestamp: start,
@@ -55,21 +56,20 @@ app.use("/v1/*", async (c, next) => {
     status: c.res.status,
     duration,
     keyId: keyData?.id || null,
-    keyName: keyData?.name || "Unknown Key",
+    keyName: keyData?.name || (apiKey ? "Key Tidak Valid" : "Tanpa Key"),
+    apiKeyDisplay,
+    rawApiKey: apiKey || null,
     model: c.get("loggedModel") || null,
   };
 
   const key = "log:" + String(start).padStart(13, "0") + ":" + requestId;
   console.log("[request_log]", JSON.stringify(logEntry));
 
-  // Write to KV if using Node.js (LocalKV) or in staging/dev to avoid Cloudflare Workers write limit exhaustion
-  if (typeof process !== "undefined" || c.env.ENVIRONMENT !== "production") {
-    try {
-      // Expiration time set to 24 hours (86400 seconds) to prevent infinite growth
-      await c.env.API_KEYS.put(key, JSON.stringify(logEntry), { expirationTtl: 86400 });
-    } catch (e) {
-      console.error("Failed to save request log to KV:", e);
-    }
+  try {
+    // Expiration time set to 24 hours (86400 seconds) to prevent infinite growth
+    await c.env.API_KEYS.put(key, JSON.stringify(logEntry), { expirationTtl: 86400 });
+  } catch (e) {
+    console.error("Failed to save request log to KV:", e);
   }
 });
 

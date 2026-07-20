@@ -10,6 +10,7 @@ export interface GatewayKey {
   id: string;
   name: string;
   key: string;
+  rawKey?: string;
   permissions: string[];
   rateLimit: number;
   dailyLimit: number;

@@ -837,7 +837,7 @@
               <thead>
                 <tr>
                   <th style="width: 80px;">Waktu</th>
-                  <th style="width: 150px;">API Key</th>
+                  <th style="width: 180px;">API Key & Client</th>
                   <th>Request & Model</th>
                   <th style="width: 70px;">Status</th>
                   <th style="width: 80px; text-align: right;">Durasi</th>
@@ -1021,30 +1021,32 @@
     <div class="modal">
       <h3>Buat API Key Baru</h3>
       
-      <div class="form-group">
-        <label for="newKeyName">Nama Client</label>
-        <input type="text" id="newKeyName" placeholder="Contoh: Cliply Desktop App" />
-      </div>
-      
-      <div class="form-group">
-        <label for="newKeyExpiry">Masa Berlaku</label>
-        <select id="newKeyExpiry">
-          <option value="7d">7 Hari</option>
-          <option value="30d" selected>30 Hari</option>
-          <option value="90d">90 Hari</option>
-          <option value="1y">1 Tahun</option>
-          <option value="never">Selamanya</option>
-        </select>
-      </div>
-      
-      <div class="form-grid">
+      <div id="createKeyFormFields">
         <div class="form-group">
-          <label for="newKeyRateLimit">Rate Limit (Req/Menit)</label>
-          <input type="number" id="newKeyRateLimit" value="60" min="1" max="10000" />
+          <label for="newKeyName">Nama Client</label>
+          <input type="text" id="newKeyName" placeholder="Contoh: Cliply Desktop App" />
         </div>
+        
         <div class="form-group">
-          <label for="newKeyDailyLimit">Quota Harian (Req/Hari)</label>
-          <input type="number" id="newKeyDailyLimit" value="10000" min="1" max="1000000" />
+          <label for="newKeyExpiry">Masa Berlaku</label>
+          <select id="newKeyExpiry">
+            <option value="7d">7 Hari</option>
+            <option value="30d" selected>30 Hari</option>
+            <option value="90d">90 Hari</option>
+            <option value="1y">1 Tahun</option>
+            <option value="never">Selamanya</option>
+          </select>
+        </div>
+        
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="newKeyRateLimit">Rate Limit (Req/Menit)</label>
+            <input type="number" id="newKeyRateLimit" value="60" min="1" max="10000" />
+          </div>
+          <div class="form-group">
+            <label for="newKeyDailyLimit">Quota Harian (Req/Hari)</label>
+            <input type="number" id="newKeyDailyLimit" value="10000" min="1" max="1000000" />
+          </div>
         </div>
       </div>
       
@@ -1061,12 +1063,12 @@
             <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
             <line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
           </svg>
-          Simpan key ini sekarang! Key ini hanya ditampilkan sekali.
+          Simpan key ini sekarang! Key ini hanya ditampilkan sekali di sini.
         </div>
       </div>
       
       <div class="modal-actions">
-        <button class="btn btn-ghost" onclick="closeCreateModal()">Tutup</button>
+        <button class="btn btn-ghost" id="closeCreateModalBtn" onclick="closeCreateModal()">Tutup</button>
         <button class="btn btn-primary" id="createBtn" onclick="createKey()">Buat Key</button>
       </div>
     </div>
@@ -1600,12 +1602,24 @@
         const created = new Date(k.createdAt).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
         const expires = k.expiresAt ? new Date(k.expiresAt).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Selamanya';
         
+        const keyToCopy = k.rawKey || (k.key && k.key !== '***' ? k.key : '');
+        const keyDisplayStr = k.rawKey 
+          ? (k.rawKey.length > 16 ? k.rawKey.slice(0, 10) + '...' + k.rawKey.slice(-4) : k.rawKey) 
+          : ('ID: ' + k.id);
+
         return `
           <tr>
             <td>
               <div class="key-name-cell">
-                <span>${escapeHtml(k.name)}</span>
-                <span class="key-id-sub">ID: ${k.id}</span>
+                <span style="font-weight: 600; color: #ffffff;">${escapeHtml(k.name)}</span>
+                <div style="display:flex; align-items:center; gap:8px; margin-top:3px;">
+                  <span class="key-id-sub" style="font-family:'Fira Code',monospace; font-size:11px; color:var(--muted-foreground);">${escapeHtml(keyDisplayStr)}</span>
+                  ${keyToCopy ? `
+                    <button class="btn btn-ghost btn-sm" style="padding:1px 6px; font-size:10.5px; height:20px; border-color:var(--border);" onclick="copyToClipboard('${escapeHtml(keyToCopy)}', this)">
+                      Salin Key
+                    </button>
+                  ` : ''}
+                </div>
               </div>
             </td>
             <td>
@@ -1626,6 +1640,26 @@
       }).join('');
     }
 
+    function copyToClipboard(text, btnElement) {
+      if (!text) return;
+      navigator.clipboard.writeText(text).then(() => {
+        const originalText = btnElement ? btnElement.textContent : 'Salin Key';
+        if (btnElement) {
+          btnElement.textContent = 'Tersalin!';
+          btnElement.style.color = 'var(--success-color)';
+        }
+        showToast('API Key disalin ke clipboard!', 'success');
+        setTimeout(() => {
+          if (btnElement) {
+            btnElement.textContent = originalText;
+            btnElement.style.color = '';
+          }
+        }, 2000);
+      }).catch(err => {
+        showToast('Gagal menyalin key: ' + err, 'error');
+      });
+    }
+
     function escapeHtml(str) {
       if (!str) return '';
       var div = document.createElement('div');
@@ -1637,7 +1671,18 @@
       document.getElementById('createModal').classList.add('active');
       document.getElementById('newKeyName').value = '';
       document.getElementById('newKeyResult').classList.remove('active');
-      document.getElementById('createBtn').disabled = false;
+      
+      const formFields = document.getElementById('createKeyFormFields');
+      if (formFields) formFields.style.display = 'block';
+      
+      const createBtn = document.getElementById('createBtn');
+      if (createBtn) {
+        createBtn.style.display = 'inline-flex';
+        createBtn.disabled = false;
+      }
+      
+      const closeBtn = document.getElementById('closeCreateModalBtn');
+      if (closeBtn) closeBtn.textContent = 'Tutup';
     }
     
     function closeCreateModal() {
@@ -1666,6 +1711,17 @@
         
         document.getElementById('newKeyValue').textContent = result.key;
         document.getElementById('newKeyResult').classList.add('active');
+        
+        // Hide form fields and Create Key button to remove confusion
+        const formFields = document.getElementById('createKeyFormFields');
+        if (formFields) formFields.style.display = 'none';
+        
+        const createBtn = document.getElementById('createBtn');
+        if (createBtn) createBtn.style.display = 'none';
+        
+        const closeBtn = document.getElementById('closeCreateModalBtn');
+        if (closeBtn) closeBtn.textContent = 'Selesai';
+        
         showToast('API Key sukses dihasilkan!', 'success');
       } catch (e) {
         showToast('Gagal membuat API key: ' + e.message, 'error');
@@ -1681,7 +1737,7 @@
         const btn = document.getElementById('copyKeyBtn');
         btn.textContent = 'Tersalin!';
         btn.className = 'btn btn-ghost btn-sm';
-        showToast('API key disalin!', 'success');
+        showToast('API Key disalin!', 'success');
         
         setTimeout(() => {
           btn.textContent = 'Salin';
@@ -1751,13 +1807,22 @@
         const localTime = new Date(log.timestamp).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
         const statusClass = log.status >= 500 ? 'status-5xx' : log.status >= 400 ? 'status-4xx' : log.status >= 200 && log.status < 300 ? 'status-2xx' : 'status-other';
         const methodClass = 'method-' + log.method.toLowerCase();
-        const keyDisplay = log.keyName ? escapeHtml(log.keyName) : 'Unknown Key';
+        
+        const keyName = log.keyName ? escapeHtml(log.keyName) : (log.rawApiKey ? 'Key Tidak Valid' : 'Tanpa Key');
+        const keyStr = log.apiKeyDisplay 
+          ? escapeHtml(log.apiKeyDisplay) 
+          : (log.rawApiKey ? escapeHtml(log.rawApiKey.length > 12 ? log.rawApiKey.slice(0, 8) + '...' + log.rawApiKey.slice(-4) : log.rawApiKey) : '-');
         const modelDisplay = log.model ? ` <span style="color: var(--muted-foreground); font-size: 11px; margin-left: 6px;">(${escapeHtml(log.model)})</span>` : '';
         
         return `
           <tr>
             <td style="color: var(--muted-foreground); font-size:11px;">${localTime}</td>
-            <td style="color: #ffffff; font-weight: 500; font-size:12px;">${keyDisplay}</td>
+            <td>
+              <div style="display:flex; flex-direction:column;">
+                <span style="color: #ffffff; font-weight: 500; font-size:12px;">${keyName}</span>
+                <span style="color: var(--muted-foreground); font-family: 'Fira Code', monospace; font-size:10.5px;">${keyStr}</span>
+              </div>
+            </td>
             <td>
               <span class="method-badge ${methodClass}">${log.method}</span>
               <span style="color: #ffffff; font-weight: 500; margin-left: 4px;">${escapeHtml(log.path)}</span>

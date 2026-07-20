@@ -92,8 +92,9 @@ export class SupabaseKV {
     try {
       let query = `${this.url}/rest/v1/cliply_kv?select=key,expires_at`;
       if (options?.prefix) {
-        query += `&key=like.${encodeURIComponent(options.prefix)}%`;
+        query += `&key=like.${options.prefix}*`;
       }
+      query += `&order=key.desc`;
       if (options?.limit) {
         query += `&limit=${options.limit}`;
       }

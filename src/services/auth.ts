@@ -60,6 +60,7 @@ export async function generateGatewayKey(
     id: keyId,
     name,
     key: keyHash,
+    rawKey: apiKey,
     permissions,
     rateLimit,
     dailyLimit,
