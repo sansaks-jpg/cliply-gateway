@@ -5,6 +5,8 @@ export interface RouteResult {
   response: Response;
   provider: string;
   model: string;
+  promptTokens?: number;
+  completionTokens?: number;
 }
 
 export async function routeChatCompletion(
@@ -69,17 +71,16 @@ export async function routeChatCompletion(
     throw new Error(config.provider + " returned " + resp.status + ": " + errText.slice(0, 500));
   }
 
+  const promptText = messages.map(m => m.content || "").join(" ");
+  const estimatedPromptTokens = Math.max(1, Math.ceil(promptText.length / 4));
+
   const responseContentType = resp.headers.get("content-type") || "";
 
-  // Some providers (custom/OpenRouter) ignore stream=true and return plain JSON.
-  // Normalize them: if client asked for streaming but provider returned JSON,
-  // convert it to SSE on-the-fly so the client always gets a consistent stream.
   if (stream) {
     if (responseContentType.includes("text/event-stream")) {
       if (!resp.body) {
         throw new Error("Response body is empty or null for event-stream");
       }
-      // Real SSE stream — normalize per-provider format
       const normalizedStream = normalizeStreamResponse(
         config.provider,
         resp.body,
@@ -96,10 +97,11 @@ export async function routeChatCompletion(
         }),
         provider: config.provider,
         model: config.model,
+        promptTokens: estimatedPromptTokens,
+        completionTokens: 0,
       };
     }
 
-    // Provider returned non-streaming JSON despite stream=true — convert to SSE
     const text = await resp.text();
     let content = "";
     try {
@@ -119,11 +121,17 @@ export async function routeChatCompletion(
       }),
       provider: config.provider,
       model: config.model,
+      promptTokens: estimatedPromptTokens,
+      completionTokens: Math.max(1, Math.ceil(content.length / 4)),
     };
   }
 
   const data = await resp.json() as Record<string, unknown>;
   const content = extractContentFromResponse(config.provider, data);
+  const usage = (data.usage as Record<string, number> | undefined) || (data.usageMetadata as Record<string, number> | undefined);
+  const promptTokens = usage?.prompt_tokens || usage?.promptTokenCount || usage?.input_tokens || estimatedPromptTokens;
+  const completionTokens = usage?.completion_tokens || usage?.candidatesTokenCount || usage?.output_tokens || Math.max(1, Math.ceil(content.length / 4));
+
   const normalized = {
     id: "chatcmpl-" + crypto.randomUUID().slice(0, 12),
     object: "chat.completion",
@@ -134,6 +142,11 @@ export async function routeChatCompletion(
       message: { role: "assistant", content },
       finish_reason: "stop",
     }],
+    usage: {
+      prompt_tokens: promptTokens,
+      completion_tokens: completionTokens,
+      total_tokens: promptTokens + completionTokens,
+    },
   };
 
   return {
@@ -142,6 +155,8 @@ export async function routeChatCompletion(
     }),
     provider: config.provider,
     model: config.model,
+    promptTokens,
+    completionTokens,
   };
 }
 
@@ -540,11 +555,18 @@ export async function routeTranscription(
     const data = await resp.json() as Record<string, unknown>;
     const normalized = normalizeTranscriptionResponse(config.provider, data, config.model);
 
+    const promptTokens = Math.max(1, Math.ceil((file.size || 100000) / 250));
+    const transcriptText = normalized.segments.map(s => s.text).join(" ");
+    const completionTokens = Math.max(1, Math.ceil(transcriptText.length / 4));
+
     return {
       response: new Response(JSON.stringify(normalized), {
         headers: { "Content-Type": "application/json" },
       }),
       provider: config.provider,
+      model: config.model,
+      promptTokens,
+      completionTokens,
     };
   } catch (e) {
     clearTimeout(timeout);

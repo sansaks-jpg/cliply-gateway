@@ -6,7 +6,7 @@ import { routeChatCompletion, routeTranscription } from "./ai/router";
 import { adminRoutes } from "./routes/admin";
 import adminHtml from "./admin.html";
 
-type Variables = { keyData: GatewayKey; requestId: string; loggedModel?: string };
+type Variables = { keyData: GatewayKey; requestId: string; loggedModel?: string; promptTokens?: number; completionTokens?: number };
 
 const app = new Hono<{ Bindings: Env; Variables: Variables }>();
 
@@ -60,6 +60,8 @@ app.use("/v1/*", async (c, next) => {
     apiKeyDisplay,
     rawApiKey: apiKey || null,
     model: c.get("loggedModel") || null,
+    promptTokens: c.get("promptTokens") || 0,
+    completionTokens: c.get("completionTokens") || 0,
   };
 
   const key = "log:" + String(start).padStart(13, "0") + ":" + requestId;
@@ -146,6 +148,8 @@ app.post("/v1/chat/completions", async (c) => {
 
   try {
     const result = await routeChatCompletion(c.env, body.messages, stream, body.response_format);
+    if (result.promptTokens) c.set("promptTokens", result.promptTokens);
+    if (result.completionTokens) c.set("completionTokens", result.completionTokens);
 
     try {
       await recordUsage(c.env, keyData.id, "/v1/chat/completions", result.provider);
@@ -185,6 +189,8 @@ app.post("/v1/transcribe", async (c) => {
 
   try {
     const result = await routeTranscription(c.env, file, language);
+    if (result.promptTokens) c.set("promptTokens", result.promptTokens);
+    if (result.completionTokens) c.set("completionTokens", result.completionTokens);
 
     try {
       await recordUsage(c.env, keyData.id, "/v1/transcribe", result.provider);
@@ -198,6 +204,98 @@ app.post("/v1/transcribe", async (c) => {
     console.error("[transcribe] " + message, e);
     return c.json({ error: message }, 502);
   }
+});
+
+app.get("/v1/credits", async (c) => {
+  const keyData = c.get("keyData");
+  if (!keyData) return c.json({ error: "Unauthorized" }, 401);
+
+  const credits = keyData.credits ?? null;
+  const creditsUsed = keyData.creditsUsed || 0;
+  const creditsRemaining = credits !== null ? Math.max(0, credits - creditsUsed) : null;
+  const creditPerClip = typeof keyData.creditPerClip === "number" ? keyData.creditPerClip : 5;
+  const creditPerMinute = typeof keyData.creditPerMinute === "number" ? keyData.creditPerMinute : 1;
+
+  return c.json({
+    keyId: keyData.id,
+    keyName: keyData.name,
+    credits,
+    creditsUsed,
+    creditsRemaining,
+    creditPerClip,
+    creditPerMinute,
+    isUnlimited: credits === null,
+  });
+});
+
+app.post("/v1/credits/check", async (c) => {
+  const keyData = c.get("keyData");
+  if (!keyData) return c.json({ error: "Unauthorized" }, 401);
+
+  const body = await c.req.json().catch(() => ({}));
+  const rawAmount = Number(body.amount);
+  const requiredAmount = Number.isInteger(rawAmount) && rawAmount > 0 ? rawAmount : 0;
+  if (requiredAmount <= 0) return c.json({ error: "Jumlah kredit yang diperiksa tidak valid" }, 400);
+
+  const { checkGatewayCredits } = await import("./services/auth");
+  const res = await checkGatewayCredits(c.env, keyData.id, requiredAmount);
+  if (!res.valid) {
+    return c.json({ valid: false, message: res.message, creditsRemaining: res.creditsRemaining }, 400);
+  }
+
+  return c.json({ valid: true, creditsRemaining: res.creditsRemaining });
+});
+
+app.post("/v1/credits/deduct", async (c) => {
+  const keyData = c.get("keyData");
+  if (!keyData) return c.json({ error: "Unauthorized" }, 401);
+
+  const body = await c.req.json().catch(() => ({}));
+  const rawAmount = Number(body.amount);
+  const amount = Number.isInteger(rawAmount) && rawAmount > 0 && rawAmount <= 10000 ? rawAmount : 0;
+  if (amount <= 0) return c.json({ error: "Jumlah pemotongan kredit tidak valid" }, 400);
+
+  const taskId = typeof body.taskId === "string" && body.taskId.trim() ? body.taskId.trim() : undefined;
+
+  const { deductGatewayCredits } = await import("./services/auth");
+  const res = await deductGatewayCredits(c.env, keyData.id, amount, taskId);
+  if (!res.success) {
+    return c.json({ error: res.message || "Gagal memotong kredit" }, 400);
+  }
+
+  return c.json({
+    success: true,
+    amountDeducted: amount,
+    taskId: taskId || null,
+    creditsRemaining: res.creditsRemaining,
+    creditsUsed: res.creditsUsed,
+  });
+});
+
+app.post("/v1/credits/refund", async (c) => {
+  const keyData = c.get("keyData");
+  if (!keyData) return c.json({ error: "Unauthorized" }, 401);
+
+  const body = await c.req.json().catch(() => ({}));
+  const rawAmount = Number(body.amount);
+  const amount = Number.isInteger(rawAmount) && rawAmount > 0 && rawAmount <= 10000 ? rawAmount : 0;
+  const taskId = typeof body.taskId === "string" && body.taskId.trim() ? body.taskId.trim() : undefined;
+
+  if (amount <= 0 && !taskId) return c.json({ error: "Jumlah atau taskId refund kredit tidak valid" }, 400);
+
+  const { refundGatewayCredits } = await import("./services/auth");
+  const res = await refundGatewayCredits(c.env, keyData.id, amount, taskId);
+  if (!res.success) {
+    return c.json({ error: res.message || "Gagal mengembalikan kredit" }, 400);
+  }
+
+  return c.json({
+    success: true,
+    amountRefunded: amount,
+    taskId: taskId || null,
+    creditsRemaining: res.creditsRemaining,
+    creditsUsed: res.creditsUsed,
+  });
 });
 
 app.get("/v1/providers/status", async (c) => {

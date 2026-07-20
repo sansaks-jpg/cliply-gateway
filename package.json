@@ -1,6 +1,6 @@
 {
   "name": "cliply-api-gateway",
-  "version": "1.0.1",
+  "version": "1.2.0",
   "description": "API Gateway for Cliply - proxies user-provided AI API keys to providers (Groq, Gemini, OpenAI)",
   "main": "src/index.ts",
   "scripts": {

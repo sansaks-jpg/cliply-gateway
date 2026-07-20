@@ -49,6 +49,9 @@ export async function generateGatewayKey(
   expiresAt: number | null = null,
   rateLimit: number = 60,
   dailyLimit: number = 10000,
+  credits: number | null = null,
+  creditPerClip: number = 5,
+  creditPerMinute: number = 1,
 ): Promise<{ key: string; keyData: GatewayKey }> {
   const keyId = crypto.randomUUID();
   const randomBytes = crypto.getRandomValues(new Uint8Array(32));
@@ -69,6 +72,10 @@ export async function generateGatewayKey(
     lastUsedAt: null,
     usageTotal: 0,
     isActive: true,
+    credits,
+    creditsUsed: 0,
+    creditPerClip: typeof creditPerClip === "number" ? creditPerClip : 5,
+    creditPerMinute: typeof creditPerMinute === "number" ? creditPerMinute : 1,
   };
 
   await env.API_KEYS.put(`key:${keyHash}`, JSON.stringify(keyData));
@@ -91,7 +98,7 @@ export async function generateGatewayKey(
 export async function updateGatewayKey(
   env: Env,
   keyId: string,
-  updates: Partial<Pick<GatewayKey, 'name' | 'rateLimit' | 'dailyLimit' | 'expiresAt' | 'isActive'>>
+  updates: Partial<Pick<GatewayKey, 'name' | 'rateLimit' | 'dailyLimit' | 'expiresAt' | 'isActive' | 'credits' | 'creditsUsed' | 'creditPerClip' | 'creditPerMinute'>>
 ): Promise<GatewayKey | null> {
   const keyHash = await env.API_KEYS.get(`keyid:${keyId}`);
   if (!keyHash) return null;
@@ -120,6 +127,171 @@ export async function updateGatewayKey(
   return updatedData;
 }
 
+export async function checkGatewayCredits(
+  env: Env,
+  keyId: string,
+  requiredAmount: number,
+): Promise<{ valid: boolean; creditsRemaining: number | null; message?: string }> {
+  const keyHash = await env.API_KEYS.get(`keyid:${keyId}`);
+  if (!keyHash) return { valid: false, creditsRemaining: 0, message: "Key ID tidak ditemukan" };
+
+  const keyDataStr = await env.API_KEYS.get(`key:${keyHash}`);
+  if (!keyDataStr) return { valid: false, creditsRemaining: 0, message: "Key Data tidak ditemukan" };
+
+  const keyData: GatewayKey = JSON.parse(keyDataStr);
+  const currentUsed = keyData.creditsUsed || 0;
+  if (keyData.credits !== null && keyData.credits !== undefined) {
+    const remaining = keyData.credits - currentUsed;
+    if (remaining < requiredAmount) {
+      return {
+        valid: false,
+        creditsRemaining: remaining,
+        message: `Kredit API Key tidak mencukupi (Dibutuhkan ${requiredAmount} kredit, tersisa ${remaining} kredit).`,
+      };
+    }
+    return { valid: true, creditsRemaining: remaining - requiredAmount };
+  }
+  return { valid: true, creditsRemaining: null };
+}
+
+const _keyLocks = new Map<string, Promise<void>>();
+
+async function _withKeyLock<T>(keyId: string, fn: () => Promise<T>): Promise<T> {
+  const currentLock = _keyLocks.get(keyId) || Promise.resolve();
+  let release: () => void = () => {};
+  const nextLock = new Promise<void>((resolve) => { release = resolve; });
+  _keyLocks.set(keyId, currentLock.then(() => nextLock));
+
+  try {
+    await currentLock;
+    return await fn();
+  } finally {
+    release();
+    if (_keyLocks.get(keyId) === nextLock) {
+      _keyLocks.delete(keyId);
+    }
+  }
+}
+
+export async function deductGatewayCredits(
+  env: Env,
+  keyId: string,
+  amount: number,
+  taskId?: string,
+): Promise<{ success: boolean; creditsRemaining: number | null; creditsUsed: number; message?: string }> {
+  return _withKeyLock(keyId, async () => {
+    const keyHash = await env.API_KEYS.get(`keyid:${keyId}`);
+    if (!keyHash) return { success: false, creditsRemaining: 0, creditsUsed: 0, message: "Key ID tidak ditemukan" };
+
+    const keyDataStr = await env.API_KEYS.get(`key:${keyHash}`);
+    if (!keyDataStr) return { success: false, creditsRemaining: 0, creditsUsed: 0, message: "Key Data tidak ditemukan" };
+
+    const keyData: GatewayKey = JSON.parse(keyDataStr);
+    const currentUsed = keyData.creditsUsed || 0;
+    const newUsed = currentUsed + amount;
+
+    if (keyData.credits !== null && keyData.credits !== undefined) {
+      const remaining = keyData.credits - currentUsed;
+      if (remaining < amount) {
+        return {
+          success: false,
+          creditsRemaining: remaining,
+          creditsUsed: currentUsed,
+          message: `Kredit API Key tidak mencukupi (Dibutuhkan ${amount} kredit, tersisa ${remaining} kredit)`,
+        };
+      }
+    }
+
+    keyData.creditsUsed = newUsed;
+    await env.API_KEYS.put(`key:${keyHash}`, JSON.stringify(keyData));
+
+    // Store transaction record if taskId is provided for double-refund prevention
+    if (taskId && typeof taskId === "string" && taskId.trim()) {
+      const txData = { keyId, amount, refunded: false, createdAt: Date.now() };
+      await env.API_KEYS.put(`tx:${taskId.trim()}`, JSON.stringify(txData));
+    }
+
+    // Sync index:keys so admin dashboard updates immediately
+    try {
+      const keys = await listGatewayKeys(env);
+      const idx = keys.findIndex(k => k.id === keyId);
+      if (idx !== -1) {
+        keys[idx] = { ...keyData, key: "***" };
+      }
+      const sorted = keys.sort((a, b) => b.createdAt - a.createdAt);
+      await env.API_KEYS.put("index:keys", JSON.stringify(sorted));
+    } catch (e) {
+      console.error("Failed to update keys index on deduct:", e);
+    }
+
+    const creditsRemaining = keyData.credits !== null && keyData.credits !== undefined ? Math.max(0, keyData.credits - newUsed) : null;
+    return { success: true, creditsRemaining, creditsUsed: newUsed };
+  });
+}
+
+export async function refundGatewayCredits(
+  env: Env,
+  keyId: string,
+  amount: number,
+  taskId?: string,
+): Promise<{ success: boolean; creditsRemaining: number | null; creditsUsed: number; message?: string }> {
+  return _withKeyLock(keyId, async () => {
+    let refundAmount = amount;
+
+    // Direct Task Verification & Double-Refund Protection
+    if (taskId && typeof taskId === "string" && taskId.trim()) {
+      const cleanTaskId = taskId.trim();
+      const txStr = await env.API_KEYS.get(`tx:${cleanTaskId}`);
+      if (!txStr) {
+        return { success: false, creditsRemaining: 0, creditsUsed: 0, message: "Transaksi task tidak ditemukan untuk refund." };
+      }
+      const txData = JSON.parse(txStr);
+      if (txData.keyId !== keyId) {
+        return { success: false, creditsRemaining: 0, creditsUsed: 0, message: "Otorisasi transaksi task tidak cocok." };
+      }
+      if (txData.refunded) {
+        return { success: false, creditsRemaining: 0, creditsUsed: 0, message: "Kredit untuk task ini sudah pernah di-refund sebelumnya." };
+      }
+
+      refundAmount = typeof txData.amount === "number" ? txData.amount : amount;
+
+      // Mark transaction as refunded
+      txData.refunded = true;
+      txData.refundedAt = Date.now();
+      await env.API_KEYS.put(`tx:${cleanTaskId}`, JSON.stringify(txData));
+    }
+
+    const keyHash = await env.API_KEYS.get(`keyid:${keyId}`);
+    if (!keyHash) return { success: false, creditsRemaining: 0, creditsUsed: 0, message: "Key ID tidak ditemukan" };
+
+    const keyDataStr = await env.API_KEYS.get(`key:${keyHash}`);
+    if (!keyDataStr) return { success: false, creditsRemaining: 0, creditsUsed: 0, message: "Key Data tidak ditemukan" };
+
+    const keyData: GatewayKey = JSON.parse(keyDataStr);
+    const currentUsed = keyData.creditsUsed || 0;
+    const newUsed = Math.max(0, currentUsed - refundAmount);
+
+    keyData.creditsUsed = newUsed;
+    await env.API_KEYS.put(`key:${keyHash}`, JSON.stringify(keyData));
+
+    // Sync index:keys so admin dashboard updates immediately
+    try {
+      const keys = await listGatewayKeys(env);
+      const idx = keys.findIndex(k => k.id === keyId);
+      if (idx !== -1) {
+        keys[idx] = { ...keyData, key: "***" };
+      }
+      const sorted = keys.sort((a, b) => b.createdAt - a.createdAt);
+      await env.API_KEYS.put("index:keys", JSON.stringify(sorted));
+    } catch (e) {
+      console.error("Failed to update keys index on refund:", e);
+    }
+
+    const creditsRemaining = keyData.credits !== null && keyData.credits !== undefined ? Math.max(0, keyData.credits - newUsed) : null;
+    return { success: true, creditsRemaining, creditsUsed: newUsed };
+  });
+}
+
 export async function revokeGatewayKey(env: Env, keyId: string): Promise<boolean> {
   const keyHash = await env.API_KEYS.get(`keyid:${keyId}`);
   if (!keyHash) return false;
@@ -141,26 +313,21 @@ export async function revokeGatewayKey(env: Env, keyId: string): Promise<boolean
 
 export async function listGatewayKeys(env: Env): Promise<GatewayKey[]> {
   try {
-    const indexStr = await env.API_KEYS.get("index:keys");
-    if (indexStr) {
-      return JSON.parse(indexStr);
-    }
-  } catch (e) {
-    console.error("Failed to read keys index:", e);
-  }
-
-  try {
     const keys: GatewayKey[] = [];
     const listResult = await env.API_KEYS.list({ prefix: "key:" });
 
     for (const item of listResult.keys) {
+      if (item.name.startsWith("keyid:")) continue;
       const keyDataStr = await env.API_KEYS.get(item.name);
       if (keyDataStr) {
-        const keyData: GatewayKey = JSON.parse(keyDataStr);
-        keyData.key = "***";
-        if (keyData.isActive === undefined) keyData.isActive = true;
-        if (keyData.expiresAt === undefined) keyData.expiresAt = null;
-        keys.push(keyData);
+        try {
+          const keyData: GatewayKey = JSON.parse(keyDataStr);
+          if (keyData.isActive === undefined) keyData.isActive = true;
+          if (keyData.expiresAt === undefined) keyData.expiresAt = null;
+          keys.push(keyData);
+        } catch (e) {
+          console.warn("Failed to parse keyData for item:", item.name, e);
+        }
       }
     }
 
@@ -172,7 +339,7 @@ export async function listGatewayKeys(env: Env): Promise<GatewayKey[]> {
     
     return sorted;
   } catch (e) {
-    console.error("List keys fallback failed:", e);
+    console.error("List keys scan failed:", e);
     return [];
   }
 }

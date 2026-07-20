@@ -218,38 +218,53 @@ admin.get("/keys", async (c) => {
 });
 
 admin.post("/keys", async (c) => {
-  const body = await c.req.json();
-  const { name, permissions, expiresIn, rateLimit, dailyLimit } = body;
+  try {
+    const body = await c.req.json();
+    const { name, permissions, expiresIn, rateLimit, dailyLimit, credits, creditPerClip, creditPerMinute } = body;
 
-  if (!name || typeof name !== "string" || !name.trim()) {
-    return c.json({ error: "Key name is required" }, 400);
-  }
+    if (!name || typeof name !== "string" || !name.trim()) {
+      return c.json({ error: "Key name is required" }, 400);
+    }
 
     const defaultPermissions = Array.isArray(permissions) ? permissions : ["chat", "models", "transcribe"];
-  const expiresAt = parseExpiryDuration(expiresIn ?? "30d");
+    const expiresAt = parseExpiryDuration(expiresIn ?? "30d");
 
-  const parsedRateLimit = typeof rateLimit === "number" && rateLimit > 0 ? Math.min(rateLimit, 10000) : 60;
-  const parsedDailyLimit = typeof dailyLimit === "number" && dailyLimit > 0 ? Math.min(dailyLimit, 1000000) : 10000;
+    const parsedRateLimit = typeof rateLimit === "number" && rateLimit > 0 ? Math.min(rateLimit, 10000) : 60;
+    const parsedDailyLimit = typeof dailyLimit === "number" && dailyLimit > 0 ? Math.min(dailyLimit, 1000000) : 10000;
+    const parsedCredits = typeof credits === "number" && credits >= 0 ? credits : (credits === null || credits === "unlimited" ? null : null);
+    const parsedCreditPerClip = typeof creditPerClip === "number" && creditPerClip >= 0 ? creditPerClip : 5;
+    const parsedCreditPerMinute = typeof creditPerMinute === "number" && creditPerMinute >= 0 ? creditPerMinute : 1;
 
-  const { key, keyData } = await generateGatewayKey(
-    c.env,
-    name.trim(),
-    defaultPermissions,
-    expiresAt,
-    parsedRateLimit,
-    parsedDailyLimit,
-  );
+    const { key, keyData } = await generateGatewayKey(
+      c.env,
+      name.trim(),
+      defaultPermissions,
+      expiresAt,
+      parsedRateLimit,
+      parsedDailyLimit,
+      parsedCredits,
+      parsedCreditPerClip,
+      parsedCreditPerMinute,
+    );
 
-  return c.json({
-    message: "API key created. Save this key - it won't be shown again.",
-    key,
-    id: keyData.id,
-    name: keyData.name,
-    permissions: keyData.permissions,
-    rateLimit: keyData.rateLimit,
-    dailyLimit: keyData.dailyLimit,
-    expiresAt: keyData.expiresAt,
-  }, 201);
+    return c.json({
+      message: "API key created. Save this key - it won't be shown again.",
+      key,
+      id: keyData.id,
+      name: keyData.name,
+      permissions: keyData.permissions,
+      rateLimit: keyData.rateLimit,
+      dailyLimit: keyData.dailyLimit,
+      expiresAt: keyData.expiresAt,
+      credits: keyData.credits,
+      creditsUsed: keyData.creditsUsed,
+      creditPerClip: keyData.creditPerClip,
+      creditPerMinute: keyData.creditPerMinute,
+    }, 201);
+  } catch (e) {
+    console.error("[admin/keys] Error creating key:", e);
+    return c.json({ error: e instanceof Error ? e.message : "Failed to create key" }, 500);
+  }
 });
 
 admin.patch("/keys/:keyId", async (c) => {
@@ -276,6 +291,18 @@ admin.patch("/keys/:keyId", async (c) => {
     updates.dailyLimit = Math.min(body.dailyLimit, 1000000);
   }
   if (body.isActive !== undefined) updates.isActive = !!body.isActive;
+  if (body.credits !== undefined) {
+    updates.credits = typeof body.credits === "number" && body.credits >= 0 ? body.credits : null;
+  }
+  if (body.creditsUsed !== undefined && typeof body.creditsUsed === "number") {
+    updates.creditsUsed = Math.max(0, body.creditsUsed);
+  }
+  if (body.creditPerClip !== undefined && typeof body.creditPerClip === "number") {
+    updates.creditPerClip = Math.max(0, body.creditPerClip);
+  }
+  if (body.creditPerMinute !== undefined && typeof body.creditPerMinute === "number") {
+    updates.creditPerMinute = Math.max(0, body.creditPerMinute);
+  }
 
   if (body.expiresIn !== undefined) {
     updates.expiresAt = parseExpiryDuration(body.expiresIn);

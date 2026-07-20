@@ -155,6 +155,40 @@ Cara maintain: coding di branch `feat/vps-node-deployment` dan `main` masing-mas
 | POST | `/v1/chat/completions` | `X-API-Key` | LLM chat (streaming & non) |
 | POST | `/v1/transcribe` | `X-API-Key` | Audio transcription |
 | GET | `/v1/models` | `X-API-Key` | Model info |
+| GET | `/v1/credits` | `X-API-Key` | Info saldo kredit API key |
+| POST | `/v1/credits/check` | `X-API-Key` | Validasi cukup tidaknya kredit |
+| POST | `/v1/credits/deduct` | `X-API-Key` | Potong kredit (deduct) |
+| POST | `/v1/credits/refund` | `X-API-Key` | Kembalikan kredit (refund) |
+| POST | `/admin/keys/:id/credits` | `X-Admin-Key` | Set/update kredit API key |
+
+---
+
+## 🔋 Sistem Kredit (Credit System)
+
+Setiap API Key dapat dikonfigurasi dengan **kredit** yang digunakan sesuai pemakaian:
+
+| Template | Biaya per Menit | Biaya per Klip |
+|----------|----------------|----------------|
+| Podcast | 1 kredit/menit | 5 kredit/klip |
+| Gaming ML | 1 kredit/menit | 5 kredit/klip |
+| Split Video | 1 kredit/menit | 2 kredit/klip |
+
+### Mekanisme Pemotongan & Refund
+- **Deduct saat generate dimulai**: Kredit dipotong sebelum pipeline berjalan (bukan setelah selesai).
+- **Refund otomatis saat cancel/error**: Jika user membatalkan atau pipeline gagal, kredit dikembalikan penuh.
+- **Proteksi double-refund**: Setiap transaksi task disimpan sebagai `tx:{taskId}` di KV. Refund kedua untuk task yang sama akan ditolak (`409 Conflict`).
+- **Muteks per-keyId**: Operasi deduct/refund dijamin serial (tidak ada race condition) per API key.
+- **Validasi integer**: Jumlah kredit harus bilangan bulat positif, maksimum 10.000 per request.
+- **API Key unlimited**: Jika field `credits` di key adalah `null`, key tersebut dianggap unlimited dan tidak pernah diblokir.
+
+### Request Format
+```json
+// POST /v1/credits/deduct
+{ "amount": 8, "taskId": "abc123" }
+
+// POST /v1/credits/refund
+{ "amount": 8, "taskId": "abc123" }   // taskId dipakai verifikasi anti double-refund
+```
 
 ---
 
@@ -233,5 +267,5 @@ Proyek Cliply API Gateway menggunakan **Semantic Versioning (SemVer)** dengan fo
 * **Urutan Skala**: `PATCH < MINOR < MAJOR`. Kenaikan digit di sebelah kiri akan selalu mereset semua digit di sebelah kanannya ke `0`. 
   * *Penting*: Tidak boleh ada lompatan versi yang tidak logis seperti `1.0.1` → `2.1.12` (loncat MAJOR tetapi digit PATCH diisi angka acak selain 0).
 * **Development Phase (0.y.z)**: Selama versi MAJOR masih `0` (`0.x.y`), proyek dianggap dalam fase pengembangan (unstable). API dan perilakunya dapat berubah kapan saja tanpa dianggap breaking change resmi. Rilis publik/stabil pertama kali wajib disetel ke versi `1.0.0`.
-* **Version**: Saat ini `1.0.1`. Versi ini tercantum di: `package.json`. Saat menaikkan versi, pastikan untuk memperbaruinya di berkas tersebut sebelum melakukan commit sesuai dengan ketentuan di bagian **Versioning Policy**.
+* **Version**: Saat ini `1.2.0`. Versi ini tercantum di: `package.json`. Saat menaikkan versi, pastikan untuk memperbaruinya di berkas tersebut sebelum melakukan commit sesuai dengan ketentuan di bagian **Versioning Policy**.
 

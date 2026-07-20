@@ -891,7 +891,15 @@
             <div class="section-title-group">
               <h2>Gateway Client Access Keys</h2>
             </div>
-            <button class="btn btn-primary btn-sm" onclick="openCreateModal()">+ Buat API Key</button>
+            <div style="display:flex; gap:8px; align-items:center;">
+              <button class="btn btn-ghost btn-sm" id="btnRefreshKeys" onclick="loadKeys(true)" style="height:32px; padding:0 12px; font-size:11.5px; font-weight:600; border:1px solid var(--border);" title="Segarkan Data Kredit API Key">
+                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="margin-right:4px;">
+                  <path d="M21.5 2v6h-6M2.5 22v-6h6M2 11.5a10 10 0 0 1 18.8-4.3M22 12.5a10 10 0 0 1-18.8 4.3"/>
+                </svg>
+                Refresh Kredit
+              </button>
+              <button class="btn btn-primary btn-sm" onclick="openCreateModal()">+ Buat API Key</button>
+            </div>
           </div>
           <p class="section-desc">Kelola kunci otorisasi untuk client aplikasi Cliply Desktop.</p>
           
@@ -902,13 +910,14 @@
                   <th>Nama Client</th>
                   <th>Status</th>
                   <th>Total Req</th>
+                  <th>Kredit (Sisa / Total)</th>
                   <th>Kadaluarsa</th>
                   <th style="text-align: right;">Aksi</th>
                 </tr>
               </thead>
               <tbody id="keysTableBody">
                 <tr>
-                  <td colspan="5" class="empty-state">
+                  <td colspan="6" class="empty-state">
                     <p>Memuat daftar keys...</p>
                   </td>
                 </tr>
@@ -1048,6 +1057,17 @@
             <input type="number" id="newKeyDailyLimit" value="10000" min="1" max="1000000" />
           </div>
         </div>
+
+        <div class="form-grid" style="margin-top: 10px;">
+          <div class="form-group">
+            <label for="newKeyCredits">Total Kredit (Kosongkan = Unlimited)</label>
+            <input type="number" id="newKeyCredits" placeholder="Opsional (contoh: 100)" min="0" />
+          </div>
+          <div class="form-group">
+            <label for="newKeyCreditPerClip">Kredit per 1 Klip Short</label>
+            <input type="number" id="newKeyCreditPerClip" value="5" min="0" />
+          </div>
+        </div>
       </div>
       
       <div class="new-key-result" id="newKeyResult">
@@ -1074,9 +1094,52 @@
     </div>
   </div>
 
+  <!-- Edit Credits Modal -->
+  <div class="modal-overlay" id="editCreditsModal">
+    <div class="modal">
+      <h3>Edit Kredit API Key</h3>
+      <input type="hidden" id="editCreditKeyId" />
+      <div class="form-group">
+        <label for="editCreditKeyName">Nama Client</label>
+        <input type="text" id="editCreditKeyName" readonly style="opacity:0.75;" />
+      </div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label for="editCreditTotal">Total Alokasi Kredit (Kosongkan = Unlimited)</label>
+          <input type="number" id="editCreditTotal" placeholder="Kosongkan untuk Unlimited" min="0" />
+        </div>
+        <div class="form-group">
+          <label for="editCreditUsed">Kredit Terpakai Saat Ini</label>
+          <input type="number" id="editCreditUsed" value="0" min="0" />
+        </div>
+      </div>
+      <div class="form-grid" style="margin-top:10px;">
+        <div class="form-group">
+          <label for="editCreditPerClip">Kredit per 1 Klip Short (Default: 5)</label>
+          <input type="number" id="editCreditPerClip" value="5" min="0" />
+        </div>
+        <div class="form-group">
+          <label for="editCreditPerMinute">Kredit per 1 Menit Video (Default: 1)</label>
+          <input type="number" id="editCreditPerMinute" value="1" min="0" />
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-ghost" onclick="closeEditCreditsModal()">Batal</button>
+        <button class="btn btn-primary" onclick="saveEditedCredits()">Simpan Kredit</button>
+      </div>
+    </div>
+  </div>
+
   <div class="toast-container" id="toastContainer"></div>
 
   <script>
+    function escapeHtml(str) {
+      if (!str) return '';
+      var div = document.createElement('div');
+      div.textContent = str;
+      return div.innerHTML;
+    }
+
     // Dynamic base path parsing behind proxies (e.g. VPS location /gateway/)
     const _basePath = window.location.pathname
       .replace(/\/admin(?:\/.*)?$/, '')
@@ -1568,17 +1631,27 @@
 
     // ── API Keys Logic ──
 
-    async function loadKeys() {
+    async function loadKeys(showNotification = false) {
+      const btn = document.getElementById('btnRefreshKeys');
+      if (btn) btn.disabled = true;
       try {
         const { keys } = await api('GET', '/admin/keys');
         renderKeys(keys);
+        if (showNotification) {
+          showToast('Data kredit dan daftar API key berhasil diperbarui!', 'success');
+        }
       } catch (e) {
         showToast('Gagal memuat API keys: ' + e.message, 'error');
+      } finally {
+        if (btn) btn.disabled = false;
       }
     }
 
+    let _loadedKeysMap = {};
+
     function renderKeys(keys) {
       const tbody = document.getElementById('keysTableBody');
+      _loadedKeysMap = {};
       
       const activeKeys = keys.filter(k => k.isActive && (!k.expiresAt || Date.now() < k.expiresAt));
       document.getElementById('statActiveKeys').textContent = activeKeys.length;
@@ -1586,7 +1659,7 @@
       if (!keys.length) {
         tbody.innerHTML = `
           <tr>
-            <td colspan="5" class="empty-state">
+            <td colspan="6" class="empty-state">
               <p>Belum ada API key terdaftar</p>
               <p class="empty-hint">Buat key baru agar client dapat mengakses gateway.</p>
             </td>
@@ -1595,6 +1668,7 @@
       }
       
       tbody.innerHTML = keys.map(function(k) {
+        _loadedKeysMap[k.id] = k;
         const isExpired = k.expiresAt && Date.now() > k.expiresAt;
         const status = !k.isActive ? 'disabled' : isExpired ? 'expired' : 'active';
         const statusLabel = status === 'active' ? 'Aktif' : status === 'expired' ? 'Kadaluarsa' : 'Nonaktif';
@@ -1606,6 +1680,13 @@
         const keyDisplayStr = k.rawKey 
           ? (k.rawKey.length > 16 ? k.rawKey.slice(0, 10) + '...' + k.rawKey.slice(-4) : k.rawKey) 
           : ('ID: ' + k.id);
+
+        const creditsTotal = k.credits;
+        const creditsUsed = k.creditsUsed || 0;
+        const remaining = creditsTotal !== null && creditsTotal !== undefined ? Math.max(0, creditsTotal - creditsUsed) : null;
+        const creditDisplay = creditsTotal === null || creditsTotal === undefined
+          ? `<span style="color:var(--accent-violet); font-weight:600;">Unlimited</span> <span style="font-size:11px; opacity:0.7;">(Pakai: ${creditsUsed} ⚡)</span>`
+          : `<span style="font-weight:700; color:${remaining > 0 ? '#10b981' : '#ef4444'}">${remaining.toLocaleString('id-ID')}</span> / ${creditsTotal.toLocaleString('id-ID')} ⚡`;
 
         return `
           <tr>
@@ -1628,49 +1709,77 @@
             <td>
               <span class="key-usage-value">${k.usageTotal.toLocaleString('id-ID')}</span>
             </td>
+            <td>
+              <div>${creditDisplay}</div>
+              <div style="font-size:10px; color:var(--muted-foreground); margin-top:2px;">
+                ${k.creditPerClip || 5}⚡/klip • ${k.creditPerMinute || 1}⚡/menit
+              </div>
+            </td>
             <td class="date-val">
               <span>${expires}</span>
             </td>
             <td style="text-align: right;">
-              <button class="btn btn-danger btn-sm" onclick="deleteKey('${k.id}', '${escapeHtml(k.name)}')">
-                Revoke
-              </button>
+              <div style="display:inline-flex; gap:6px;">
+                <button class="btn btn-ghost btn-sm" style="height:28px; padding:0 8px; font-size:11px;" onclick="openEditCreditsModal('${k.id}')">
+                  Edit Kredit
+                </button>
+                <button class="btn btn-danger btn-sm" style="height:28px; padding:0 8px; font-size:11px;" onclick="deleteKey('${k.id}', '${escapeHtml(k.name)}')">
+                  Revoke
+                </button>
+              </div>
             </td>
           </tr>`;
       }).join('');
     }
 
-    function copyToClipboard(text, btnElement) {
-      if (!text) return;
-      navigator.clipboard.writeText(text).then(() => {
-        const originalText = btnElement ? btnElement.textContent : 'Salin Key';
-        if (btnElement) {
-          btnElement.textContent = 'Tersalin!';
-          btnElement.style.color = 'var(--success-color)';
-        }
-        showToast('API Key disalin ke clipboard!', 'success');
-        setTimeout(() => {
-          if (btnElement) {
-            btnElement.textContent = originalText;
-            btnElement.style.color = '';
-          }
-        }, 2000);
-      }).catch(err => {
-        showToast('Gagal menyalin key: ' + err, 'error');
-      });
+    function openEditCreditsModal(keyId) {
+      const k = _loadedKeysMap[keyId];
+      if (!k) return;
+      document.getElementById('editCreditKeyId').value = keyId;
+      document.getElementById('editCreditKeyName').value = k.name;
+      document.getElementById('editCreditTotal').value = k.credits !== null && k.credits !== undefined ? k.credits : '';
+      document.getElementById('editCreditUsed').value = k.creditsUsed || 0;
+      document.getElementById('editCreditPerClip').value = k.creditPerClip || 5;
+      document.getElementById('editCreditPerMinute').value = k.creditPerMinute || 1;
+      document.getElementById('editCreditsModal').classList.add('active');
     }
 
-    function escapeHtml(str) {
-      if (!str) return '';
-      var div = document.createElement('div');
-      div.textContent = str;
-      return div.innerHTML;
+    function closeEditCreditsModal() {
+      document.getElementById('editCreditsModal').classList.remove('active');
+    }
+
+    async function saveEditedCredits() {
+      const keyId = document.getElementById('editCreditKeyId').value;
+      const rawTotal = document.getElementById('editCreditTotal').value.trim();
+      const credits = rawTotal !== '' ? Math.max(0, parseInt(rawTotal) || 0) : null;
+      const creditsUsed = Math.max(0, parseInt(document.getElementById('editCreditUsed').value) || 0);
+      const creditPerClip = Math.max(0, parseInt(document.getElementById('editCreditPerClip').value) || 5);
+      const creditPerMinute = Math.max(0, parseInt(document.getElementById('editCreditPerMinute').value) || 1);
+
+      try {
+        await api('PATCH', `/admin/keys/${keyId}`, {
+          credits,
+          creditsUsed,
+          creditPerClip,
+          creditPerMinute,
+        });
+        showToast('Kredit API key berhasil diperbarui!', 'success');
+        closeEditCreditsModal();
+        loadKeys();
+      } catch (e) {
+        showToast('Gagal mengupdate kredit: ' + e.message, 'error');
+      }
     }
 
     function openCreateModal() {
-      document.getElementById('createModal').classList.add('active');
-      document.getElementById('newKeyName').value = '';
-      document.getElementById('newKeyResult').classList.remove('active');
+      const modal = document.getElementById('createModal');
+      if (modal) modal.classList.add('active');
+      const nameEl = document.getElementById('newKeyName');
+      if (nameEl) nameEl.value = '';
+      const creditsEl = document.getElementById('newKeyCredits');
+      if (creditsEl) creditsEl.value = '';
+      const resultEl = document.getElementById('newKeyResult');
+      if (resultEl) resultEl.classList.remove('active');
       
       const formFields = document.getElementById('createKeyFormFields');
       if (formFields) formFields.style.display = 'block';
@@ -1684,20 +1793,31 @@
       const closeBtn = document.getElementById('closeCreateModalBtn');
       if (closeBtn) closeBtn.textContent = 'Tutup';
     }
-    
+
     function closeCreateModal() {
-      document.getElementById('createModal').classList.remove('active');
+      const modal = document.getElementById('createModal');
+      if (modal) modal.classList.remove('active');
       loadKeys();
     }
 
     async function createKey() {
-      var name = document.getElementById('newKeyName').value.trim();
+      var nameEl = document.getElementById('newKeyName');
+      var name = nameEl ? nameEl.value.trim() : '';
       if (!name) return showToast('Nama key / client wajib diisi', 'error');
       
-      var expiresIn = document.getElementById('newKeyExpiry').value;
-      var rateLimit = parseInt(document.getElementById('newKeyRateLimit').value) || 60;
-      var dailyLimit = parseInt(document.getElementById('newKeyDailyLimit').value) || 10000;
+      var expiryEl = document.getElementById('newKeyExpiry');
+      var expiresIn = expiryEl ? expiryEl.value : '30d';
+      var rateLimitEl = document.getElementById('newKeyRateLimit');
+      var rateLimit = rateLimitEl ? (parseInt(rateLimitEl.value) || 60) : 60;
+      var dailyLimitEl = document.getElementById('newKeyDailyLimit');
+      var dailyLimit = dailyLimitEl ? (parseInt(dailyLimitEl.value) || 10000) : 10000;
       
+      var creditsEl = document.getElementById('newKeyCredits');
+      var rawCredits = creditsEl ? creditsEl.value.trim() : '';
+      var credits = rawCredits !== '' ? Math.max(0, parseInt(rawCredits) || 0) : null;
+      var clipEl = document.getElementById('newKeyCreditPerClip');
+      var creditPerClip = clipEl ? (parseInt(clipEl.value) || 5) : 5;
+
       try {
         document.getElementById('createBtn').disabled = true;
         
@@ -1706,6 +1826,9 @@
           expiresIn: expiresIn, 
           rateLimit: rateLimit, 
           dailyLimit: dailyLimit, 
+          credits: credits,
+          creditPerClip: creditPerClip,
+          creditPerMinute: 1,
           permissions: ['chat', 'models', 'transcribe'] 
         });
         
@@ -1814,6 +1937,20 @@
           : (log.rawApiKey ? escapeHtml(log.rawApiKey.length > 12 ? log.rawApiKey.slice(0, 8) + '...' + log.rawApiKey.slice(-4) : log.rawApiKey) : '-');
         const modelDisplay = log.model ? ` <span style="color: var(--muted-foreground); font-size: 11px; margin-left: 6px;">(${escapeHtml(log.model)})</span>` : '';
         
+        const formatTokenCount = (num) => {
+          if (!num || num <= 0) return '';
+          if (num >= 1000) return (num / 1000).toFixed(1) + 'k';
+          return String(num);
+        };
+        const promptTok = formatTokenCount(log.promptTokens);
+        const compTok = formatTokenCount(log.completionTokens);
+        const tokenBadge = (promptTok || compTok) 
+          ? ` <span style="display:inline-flex; align-items:center; gap:3px; background: rgba(255, 255, 255, 0.06); border: 1px solid var(--border); padding: 1px 6px; border-radius: 4px; font-family: 'Fira Code', monospace; font-size: 10.5px; color: #e4e4e7; margin-left: 6px;" title="Input Tokens: ${log.promptTokens || 0} | Output Tokens: ${log.completionTokens || 0}">
+                ${promptTok ? `<span>${promptTok}</span><span style="color:#38bdf8; font-weight:700;">↑</span>` : ''}
+                ${compTok ? `<span style="margin-left:${promptTok ? '4px' : '0'};">${compTok}</span><span style="color:#a855f7; font-weight:700;">↓</span>` : ''}
+              </span>` 
+          : '';
+
         return `
           <tr>
             <td style="color: var(--muted-foreground); font-size:11px;">${localTime}</td>
@@ -1827,6 +1964,7 @@
               <span class="method-badge ${methodClass}">${log.method}</span>
               <span style="color: #ffffff; font-weight: 500; margin-left: 4px;">${escapeHtml(log.path)}</span>
               ${modelDisplay}
+              ${tokenBadge}
             </td>
             <td><span class="${statusClass}">${log.status}</span></td>
             <td style="text-align: right; color: var(--muted-foreground);">${log.duration}ms</td>

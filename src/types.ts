@@ -19,6 +19,10 @@ export interface GatewayKey {
   lastUsedAt: number | null;
   usageTotal: number;
   isActive: boolean;
+  credits: number | null;
+  creditsUsed: number;
+  creditPerClip: number;
+  creditPerMinute: number;
 }
 
 export interface UsageRecord {
